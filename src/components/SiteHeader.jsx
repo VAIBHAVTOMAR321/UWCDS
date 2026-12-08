@@ -9,7 +9,7 @@ export default function SiteHeader() {
     <header className="site-header registration-header">
       <div className="registration-container registration-nav-row">
         <Link className="registration-brand" to="/">
-          <img src={imageUrl('p4.jpg')} alt="" />
+          <img src={imageUrl('p4.jpeg')} alt="" />
           <span><small>Uttarakhand Women &amp; Child Development Society</small><strong>Deptt. Of Women Empowerment &amp; Child Development Uttarakhand</strong></span>
         </Link>
         <button className="menu-toggle registration-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen(v => !v)}><span></span><span></span><span></span><b lang="en">Menu</b></button>

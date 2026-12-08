@@ -23,9 +23,29 @@ export default function SendOtp({ phone, onOtpSent, disabled }) {
         credentials: "include",
         body: JSON.stringify({ phone }),
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setMessage(data.message || "Failed to send OTP. Please try again.");
+      const responseText = await response.text();
+      let data = {};
+      if (!responseText) {
+        setMessage("The server returned an empty response. Please try again.");
+        setMessageType("error");
+        return;
+      }
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          setMessage("The server returned an invalid response. Please try again.");
+          setMessageType("error");
+          return;
+        }
+      }
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        setMessage("The server returned an invalid response. Please try again.");
+        setMessageType("error");
+        return;
+      }
+      if (!response.ok || data.success === false) {
+        setMessage(data.message || data.detail || data.error || "Failed to send OTP. Please try again.");
         setMessageType("error");
         return;
       }

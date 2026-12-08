@@ -1850,6 +1850,80 @@ img { max-width: 100%; height: auto; display: block; }
     .login-sidebar .sidebar-card { padding: 20px; }
 }
 
+/* Forgot Password flow */
+.login-forgot-header {
+    text-align: center;
+    margin-bottom: 18px;
+}
+.login-forgot-header h1 {
+    margin: 0 0 3px;
+    color: #14234e;
+    font-size: 22px;
+    font-weight: 700;
+}
+.login-forgot-subtitle {
+    margin: 0;
+    color: #69758e;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.login-links .text-link.btn-like {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid #d8deeb;
+    border-radius: 8px;
+    background: #fafaff;
+    color: #5222bd;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: border-color .2s ease, background .2s ease, color .2s ease;
+}
+.login-links .text-link.btn-like:hover {
+    border-color: #7653d4;
+    background: #f3efff;
+    color: #351083;
+}
+
+.login-forgot-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.field-error {
+    display: block;
+    margin-top: 4px;
+    color: #c62828;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.login-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    color: #69758e;
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: none;
+}
+.login-back-link:hover {
+    color: #351083;
+    text-decoration: underline;
+}
+
+@media (max-width: 620px) {
+    .login-header h1,
+    .login-forgot-header h1 { font-size: 21px; }
+}
+
 .scheme-dropdown { position: relative; }
 .scheme-dropdown-toggle { border: 0; background: transparent; cursor: pointer; }
 .scheme-dropdown-toggle i { margin-inline-start: 5px; font-size: 10px; transition: transform .18s ease; }

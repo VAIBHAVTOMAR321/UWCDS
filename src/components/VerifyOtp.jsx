@@ -24,9 +24,29 @@ export default function VerifyOtp({ phone, isOpen, onClose, onVerified }) {
         credentials: "include",
         body: JSON.stringify({ phone, otp }),
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setMessage(data.message || "Invalid OTP. Please try again.");
+      const responseText = await response.text();
+      let data = {};
+      if (!responseText) {
+        setMessage("The server returned an empty response. Please try again.");
+        setMessageType("error");
+        return;
+      }
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          setMessage("The server returned an invalid response. Please try again.");
+          setMessageType("error");
+          return;
+        }
+      }
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        setMessage("The server returned an invalid response. Please try again.");
+        setMessageType("error");
+        return;
+      }
+      if (!response.ok || data.success === false) {
+        setMessage(data.message || data.detail || data.error || "Invalid OTP. Please try again.");
         setMessageType("error");
         return;
       }
