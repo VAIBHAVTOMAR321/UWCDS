@@ -25,6 +25,8 @@ import WomenChildFundPage from "./pages/WomenChildFundPage.jsx";
 
 import { initializePageInteractions } from "./utils/pageInteractions.js";
 import DPODashBoard from "./dpo_login/DPODashBoard.jsx";
+// import SecretaryDashBoard from "./Secretary_login/SecretaryDashBoard.jsx";
+import SecretaryDeatils2627 from "./Secretary_login/SecretaryDeatils2627.jsx";
 
 // import "bootstrap/dist/css/bootstrap.min.css";
 
@@ -59,6 +61,8 @@ const AppContent = () => {
       {/* Dashboard */}
       <Route path="/userdashboard" element={<UserDashboardPage />} />
       <Route path="/DPODashBoard" element={<DPODashBoard />} />
+      {/* <Route path="/SecretaryDashBoard" element={<SecretaryDashBoard />} /> */}
+      <Route path="/SecretaryDeatils2627" element={<SecretaryDeatils2627 />} />
 
       {/* Scheme Routes */}
       <Route

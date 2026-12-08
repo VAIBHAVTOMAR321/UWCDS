@@ -4,11 +4,13 @@ import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { imageUrl } from '../utils/imageUrl.js';
 import { ADMIN_LOGIN_ROLES } from '../services/authApi.js';
+import { useNavigate } from 'react-router-dom';
 import './AdminLoginPage.css';
 
 /** Converted from the supplied admin-login.html; original wording and structure retained. */
 export default function AdminLoginPage() {
   const { user, loading, login, logout, restoreSession } = useAuth();
+  const navigate = useNavigate();
   const [status, setStatus] = useState('');
   const [isError, setIsError] = useState(false);
   const [selectedRole, setSelectedRole] = useState('secretory');
@@ -40,6 +42,7 @@ export default function AdminLoginPage() {
       await login(formData.get('username').trim(), formData.get('password'), selectedRole);
       setStatus('Login successful.');
       form.reset();
+      if (selectedRole === 'secretory') navigate('/SecretaryDashBoard', { replace: true });
     } catch (error) {
       setIsError(true);
       setStatus(error.message || 'Unable to sign in. Please try again.');
