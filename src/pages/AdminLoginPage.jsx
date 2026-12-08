@@ -3,12 +3,23 @@ import SiteHeader from '../components/SiteHeader.jsx';
 import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { imageUrl } from '../utils/imageUrl.js';
+import './AdminLoginPage.css';
 
 /** Converted from the supplied admin-login.html; original wording and structure retained. */
 export default function AdminLoginPage() {
   const { user, loading, login, logout, restoreSession } = useAuth();
   const [status, setStatus] = useState('');
   const [isError, setIsError] = useState(false);
+  const [selectedRole, setSelectedRole] = useState('adhyaksh');
+
+  const roles = [
+    { value: 'adhyaksh', label: 'अध्यक्ष, प्रबंध कार्यकारिणी' },
+    { value: 'prabandh_karyakarini_upadhyaksh', label: 'उपाध्यक्ष, प्रबंध कार्यकारिणी' },
+    { value: 'mahasabha', label: 'directorated' },
+    { value: 'mahila_sashaktikaran_bal_vikas', label: 'sositity' },
+    { value: 'dpo', label: 'DPO' },
+    { value: 'security_it_cell', label: 'Security IT Cell' }
+  ];
 
   useEffect(() => {
     restoreSession().catch((error) => {
@@ -25,8 +36,8 @@ export default function AdminLoginPage() {
     const formData = new FormData(form);
 
     try {
-      await login(formData.get('email_or_phone').trim(), formData.get('password'));
-      setStatus('Login successful. Your admin session is active.');
+      await login(formData.get('email_or_phone').trim(), formData.get('password'), selectedRole);
+      setStatus('Login successful. Your session is active.');
       form.reset();
     } catch (error) {
       setIsError(true);
@@ -96,14 +107,32 @@ export default function AdminLoginPage() {
             <div className="admin-login-card-header">
               <span className="admin-login-icon" aria-hidden="true"><i className="fa-solid fa-building-columns"></i></span>
               <div>
-                <h2 id="admin-login-title">Admin Sign In</h2>
+                <h2 id="admin-login-title">{roles.find((role) => role.value === selectedRole)?.label} Sign In</h2>
                 <p>Administrator access</p>
               </div>
             </div>
             <form className="admin-login-form" onSubmit={handleSubmit}>
-              <label className="field"><span>Email or phone</span><input name="email_or_phone" type="text" autoComplete="username" required placeholder="Enter your email or phone number" disabled={loading || Boolean(user)} /></label>
+              <fieldset className="admin-login-role-selector">
+                <legend>Select Role</legend>
+                <div className="role-radio-group">
+                  {roles.map((role) => (
+                    <label key={role.value} className="role-radio-label">
+                      <input
+                        type="radio"
+                        name="role"
+                        value={role.value}
+                        checked={selectedRole === role.value}
+                        onChange={(e) => setSelectedRole(e.target.value)}
+                        disabled={loading || Boolean(user)}
+                      />
+                      <span className="role-radio-text">{role.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="field"><span>Phone</span><input name="email_or_phone" type="tel" autoComplete="username" required placeholder="Enter your phone number" disabled={loading || Boolean(user)} /></label>
               <label className="field"><span>Password</span><input name="password" type="password" autoComplete="current-password" required placeholder="Enter your password" disabled={loading || Boolean(user)} /></label>
-              <p className="admin-login-notice">Sign in with your authorized administrator account. Your session is secured using HTTP cookies.</p>
+              <p className="admin-login-notice">Sign in with your authorized account. Your session is secured using HTTP cookies.</p>
               {user && <p className="admin-login-notice">Signed in as {user.username || user.unique_id} ({user.role}).</p>}
               <button className="admin-login-submit" type="submit" disabled={loading || Boolean(user)}>
                 {loading ? 'Please wait…' : 'Sign In'}
