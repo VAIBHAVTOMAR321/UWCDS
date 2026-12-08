@@ -1,5 +1,11 @@
 import { API_BASE_URL } from './apiConfig.js';
 
+export const ADMIN_LOGIN_ROLES = ['secretory', 'director', 'dpo', 'society', 'it-cell'];
+
+export function isAdminRole(role) {
+  return ADMIN_LOGIN_ROLES.includes(role) || role === 'admin';
+}
+
 class AuthApiError extends Error {
   constructor(message, status) {
     super(message);
@@ -57,10 +63,10 @@ async function request(path, { method = 'GET', body, csrf = false } = {}) {
   return data;
 }
 
-export function loginAdmin(emailOrPhone, password) {
+export function loginAdmin(username, password, role) {
   return request('login', {
     method: 'POST',
-    body: { email_or_phone: emailOrPhone, password, role: 'admin' },
+    body: { role, username, password },
   });
 }
 

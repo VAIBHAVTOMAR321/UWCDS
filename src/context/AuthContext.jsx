@@ -4,6 +4,7 @@ import {
   getMyRegistration,
   saveStep1,
   hasCsrfToken,
+  isAdminRole,
   isUnauthenticatedError,
   loginAdmin,
   loginUser as loginUserRequest,
@@ -22,10 +23,17 @@ export function AuthProvider({ children }) {
     try {
       try {
         const authenticatedUser = await getAuthenticatedUser();
+        if (!isAdminRole(authenticatedUser.role)) {
+          throw new Error('The active session is not an authorized administrator account.');
+        }
         setUser(authenticatedUser);
         return authenticatedUser;
       } catch (error) {
-        if (!isUnauthenticatedError(error) && error.status !== 403) throw error;
+        if (error.status === 403) {
+          setUser(null);
+          return null;
+        }
+        if (!isUnauthenticatedError(error)) throw error;
         if (!hasCsrfToken()) {
           setUser(null);
           return null;
@@ -43,8 +51,8 @@ export function AuthProvider({ children }) {
       }
 
       const authenticatedUser = await getAuthenticatedUser();
-      if (authenticatedUser.role !== 'admin') {
-        throw new Error('The active session is not an administrator account.');
+      if (!isAdminRole(authenticatedUser.role)) {
+        throw new Error('The active session is not an authorized administrator account.');
       }
       setUser(authenticatedUser);
       return authenticatedUser;
@@ -53,18 +61,23 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const login = useCallback(async (emailOrPhone, password) => {
+  const login = useCallback(async (username, password, role) => {
     setLoading(true);
     try {
-      const result = await loginAdmin(emailOrPhone, password);
-      if (!result.success || result.role !== 'admin') {
-        throw new Error(result.message || 'The server did not confirm an admin login.');
+      if (!isAdminRole(role) || role === 'admin') {
+        throw new Error('Select a valid administrator role.');
       }
 
-      const authenticatedUser = await getAuthenticatedUser();
-      if (authenticatedUser.role !== 'admin') {
-        throw new Error('The authenticated account does not have the admin role.');
+      const result = await loginAdmin(username, password, role);
+      if (!result.success || result.role !== role) {
+        throw new Error(result.message || `The server did not confirm a ${role} login.`);
       }
+
+      const authenticatedUser = {
+        role: result.role,
+        username: typeof result.username === 'string' ? result.username : username,
+        ...(typeof result.unique_id === 'string' ? { unique_id: result.unique_id } : {}),
+      };
       setUser(authenticatedUser);
       return authenticatedUser;
     } finally {

@@ -3,6 +3,7 @@ import SiteHeader from '../components/SiteHeader.jsx';
 import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { imageUrl } from '../utils/imageUrl.js';
+import { ADMIN_LOGIN_ROLES } from '../services/authApi.js';
 import './AdminLoginPage.css';
 
 /** Converted from the supplied admin-login.html; original wording and structure retained. */
@@ -10,16 +11,16 @@ export default function AdminLoginPage() {
   const { user, loading, login, logout, restoreSession } = useAuth();
   const [status, setStatus] = useState('');
   const [isError, setIsError] = useState(false);
-  const [selectedRole, setSelectedRole] = useState('adhyaksh');
+  const [selectedRole, setSelectedRole] = useState('secretory');
 
-  const roles = [
-    { value: 'adhyaksh', label: 'अध्यक्ष, प्रबंध कार्यकारिणी' },
-    { value: 'prabandh_karyakarini_upadhyaksh', label: 'उपाध्यक्ष, प्रबंध कार्यकारिणी' },
-    { value: 'mahasabha', label: 'directorated' },
-    { value: 'mahila_sashaktikaran_bal_vikas', label: 'sositity' },
-    { value: 'dpo', label: 'DPO' },
-    { value: 'security_it_cell', label: 'Security IT Cell' }
-  ];
+  const roleLabels = {
+    secretory: 'Secretary',
+    director: 'Director',
+    dpo: 'DPO',
+    society: 'Society',
+    'it-cell': 'IT Cell',
+  };
+  const roles = ADMIN_LOGIN_ROLES.map((value) => ({ value, label: roleLabels[value] }));
 
   useEffect(() => {
     restoreSession().catch((error) => {
@@ -36,8 +37,8 @@ export default function AdminLoginPage() {
     const formData = new FormData(form);
 
     try {
-      await login(formData.get('email_or_phone').trim(), formData.get('password'), selectedRole);
-      setStatus('Login successful. Your session is active.');
+      await login(formData.get('username').trim(), formData.get('password'), selectedRole);
+      setStatus('Login successful.');
       form.reset();
     } catch (error) {
       setIsError(true);
@@ -130,7 +131,7 @@ export default function AdminLoginPage() {
                   ))}
                 </div>
               </fieldset>
-              <label className="field"><span>Phone</span><input name="email_or_phone" type="tel" autoComplete="username" required placeholder="Enter your phone number" disabled={loading || Boolean(user)} /></label>
+              <label className="field"><span>Mobile / Username</span><input name="username" type="text" autoComplete="username" required placeholder="Enter your mobile number or username" disabled={loading || Boolean(user)} /></label>
               <label className="field"><span>Password</span><input name="password" type="password" autoComplete="current-password" required placeholder="Enter your password" disabled={loading || Boolean(user)} /></label>
               <p className="admin-login-notice">Sign in with your authorized account. Your session is secured using HTTP cookies.</p>
               {user && <p className="admin-login-notice">Signed in as {user.username || user.unique_id} ({user.role}).</p>}
@@ -143,7 +144,7 @@ export default function AdminLoginPage() {
           </section>
         </div>
       </div>
-      <p className="admin-login-footer-note" lang="en"><i className="fa-solid fa-lock" aria-hidden="true"></i> Authorized Directorate and Society personnel only.</p>
+      <p className="admin-login-footer-note" lang="en"><i className="fa-solid fa-lock" aria-hidden="true"></i> Authorized administrative personnel only.</p>
     </div>
   </section>
 </main> <footer className="reference-footer">
