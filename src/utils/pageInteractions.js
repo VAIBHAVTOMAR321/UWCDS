@@ -192,7 +192,7 @@ if (adminSchemeCarousel) {
 
 const form = document.querySelector("#application-form");
 
-if (form) {
+if (form && !form.hasAttribute("data-react-managed")) {
     const singlePage = form.hasAttribute("data-single-page");
     const steps = Array.from(form.querySelectorAll("[data-form-step]"));
     const indicators = Array.from(form.querySelectorAll("[data-step-indicator]"));
@@ -411,7 +411,7 @@ if (registrationForm) {
 
 const businessForm = document.querySelector("#business-details-form");
 
-if (businessForm) {
+if (businessForm && !businessForm.hasAttribute("data-react-managed")) {
     const mainApplicantName = document.querySelector('#application-form [name="fullName"]');
     const businessApplicantName = businessForm.elements.namedItem("businessApplicantName");
     const rentDetails = businessForm.querySelector("[data-rent-details]");

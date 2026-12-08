@@ -65,10 +65,22 @@ async function fetchCdpoDropdownOptions(params = {}) {
 
 const STEP_FIELDS = {
   step1: ['guardianName', 'motherName', 'villageWard', 'developmentProject', 'birthDate'],
-  step2: ['category', 'familyIncome', 'pensionDetails', 'business', 'otherDepartmentFunds', 'otherDepartmentName', 'otherDepartmentAmount', 'notarizedDeclaration', 'noDoubleBenefitDeclaration', 'experience', 'applicationProjectCost', 'applicationSupportAmount', 'applicationContributionSource'],
-  step3: ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof', 'declarantName', 'signatureName'],
-  step4: ['businessName', 'businessDistrict', 'businessBlock', 'businessLocality', 'workplaceType', 'annualRent', 'projectCost', 'supportAmount', 'contribution', 'contributionSource', 'bankLoanDetails', 'linkedBankAccountDetails', 'contributionAccountDetails', 'materialDescription1', 'materialCost1', 'materialDescription2', 'materialCost2', 'materialDescription3', 'materialCost3', 'materialDescription4', 'materialCost4', 'otherMaterial', 'otherMaterialCost'],
+  step2: ['category', 'familyIncome', 'certificateIssueDate', 'permanentAddressProof', 'pensionDetails', 'business', 'otherDepartmentFunds', 'otherDepartmentName', 'otherDepartmentAmount', 'noDoubleBenefitDeclaration', 'experience', 'applicationProjectCost', 'applicationSupportAmount', 'applicationContributionSource'],
+  step3: ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'noDoubleBenefitProof', 'bankPassbookFile', 'declarantName', 'signatureName'],
+  step4: ['businessName', 'businessDistrict', 'businessBlock', 'businessLocality', 'workplaceType', 'annualRent', 'projectCost', 'supportAmount', 'contribution', 'contributionSource', 'bankLoanDetails', 'linkedBankAccountDetails', 'contributionAccountDetails', 'bankDetailAccountHolder', 'bankDetailBankName', 'bankDetailBranch', 'bankDetailIfsc', 'materialDescription1', 'materialCost1', 'materialDescription2', 'materialCost2', 'materialDescription3', 'materialCost3', 'materialDescription4', 'materialCost4', 'otherMaterial', 'otherMaterialCost'],
 };
+const STEP4_BANK_DETAIL_FIELDS = [
+  'bankDetailAccountHolder',
+  'bankDetailBankName',
+  'bankDetailBranch',
+  'bankDetailIfsc',
+];
+const MAX_FAMILY_INCOME = 72000;
+const MAX_PROJECT_COST = 200000;
+const MAX_SUPPORT_AMOUNT = 150000;
+const SUPPORT_RATE = 0.75;
+const CERTIFICATE_ISSUE_DATE_MIN = '2025-07-01';
+const CERTIFICATE_ISSUE_DATE_MAX = '2026-07-01';
 
 const toApiFieldName = (name) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 const yesNoToBoolean = (value) => value === 'हाँ' || value === 'Yes' || value === true;
@@ -194,9 +206,17 @@ export default function UserDashboardPage() {
           error.setAttribute('role', 'alert');
           errorTarget?.appendChild(error);
         }
-        error.textContent = field.validity.valueMissing
-          ? 'This field is required.'
-          : field.validationMessage;
+        if (field.validity.valueMissing) {
+          error.textContent = 'This field is required.';
+        } else if (field.name === 'familyIncome' && field.validity.rangeOverflow) {
+          error.textContent = 'पारिवारिक आय ₹72,000 से अधिक नहीं हो सकती।';
+        } else if (field.name === 'applicationProjectCost' && field.validity.rangeOverflow) {
+          error.textContent = 'परियोजना की कुल लागत ₹2,00,000 से अधिक नहीं हो सकती।';
+        } else if (field.name === 'certificateIssueDate' && (field.validity.rangeUnderflow || field.validity.rangeOverflow)) {
+          error.textContent = 'प्रमाण-पत्र 01 जुलाई 2025 से 01 जुलाई 2026 के बीच जारी होना चाहिए।';
+        } else {
+          error.textContent = field.validationMessage;
+        }
         controls.forEach((control) => {
           control.setAttribute('aria-invalid', 'true');
           const descriptions = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
@@ -226,10 +246,56 @@ export default function UserDashboardPage() {
       field.value = String(value);
       setWordLimitValidity(field);
     };
+    const syncStep2CostsToStep4 = () => {
+      const costs = [
+        ['applicationProjectCost', 'projectCost'],
+        ['applicationSupportAmount', 'supportAmount'],
+      ];
+      costs.forEach(([sourceName, targetName]) => {
+        const value = getValue(mainForm, sourceName);
+        setValue(businessForm, targetName, value);
+        savedValuesRef.current.step4[targetName] = normalizePayloadValue('step4', targetName, value);
+      });
+    };
+    const updateStep2AmountFields = (autoCalculateSupport = false) => {
+      const familyIncomeField = fieldFor(mainForm, 'familyIncome');
+      const projectCostField = fieldFor(mainForm, 'applicationProjectCost');
+      const supportField = fieldFor(mainForm, 'applicationSupportAmount');
+      const projectCostValue = getValue(mainForm, 'applicationProjectCost');
+      const projectCost = Number(projectCostValue);
+      const supportLimit = projectCostValue && Number.isFinite(projectCost) && projectCost > 0
+        ? Math.min(MAX_SUPPORT_AMOUNT, Math.floor(projectCost * SUPPORT_RATE))
+        : 0;
+      if (supportField) {
+        supportField.max = String(supportLimit);
+        if (autoCalculateSupport) supportField.value = projectCostValue ? String(supportLimit) : '';
+        supportField.setCustomValidity(
+          Number(getValue(mainForm, 'applicationSupportAmount')) > supportLimit
+            ? `सहयोग राशि परियोजना लागत की 75% (${supportLimit} रुपये) से अधिक नहीं हो सकती।`
+            : ''
+        );
+      }
+      if (familyIncomeField) familyIncomeField.max = String(MAX_FAMILY_INCOME);
+      if (projectCostField) projectCostField.max = String(MAX_PROJECT_COST);
+      syncStep2CostsToStep4();
+      return {
+        supportLimit,
+        invalidField: [
+          familyIncomeField,
+          projectCostField,
+          supportField,
+        ].find((field) => field && (
+          field.validity.rangeOverflow
+          || field.validity.rangeUnderflow
+          || field.validity.stepMismatch
+          || field.validity.badInput
+          || field.validity.customError
+        )),
+      };
+    };
     const refreshConditionalFields = () => {
       const fundsYes = yesNoToBoolean(getValue(mainForm, 'otherDepartmentFunds'));
       const pensionEntered = Boolean(getValue(mainForm, 'pensionDetails'));
-      const notarizedYes = yesNoToBoolean(getValue(mainForm, 'notarizedDeclaration'));
       const noDoubleYes = yesNoToBoolean(getValue(mainForm, 'noDoubleBenefitDeclaration'));
       const workplace = getValue(businessForm, 'workplaceType');
       const bankLoan = getValue(businessForm, 'contributionSource') === 'बैंक ऋण';
@@ -239,13 +305,11 @@ export default function UserDashboardPage() {
       };
       toggle('[data-funds-details]', fundsYes);
       toggle('[data-conditional-upload="pensionDetails"]', pensionEntered);
-      toggle('[data-conditional-upload="notarizedDeclaration"]', notarizedYes);
       toggle('[data-conditional-upload="noDoubleBenefitDeclaration"]', noDoubleYes);
       toggle('[data-rent-details]', workplace === 'किराये का');
       toggle('[data-bank-loan-details]', bankLoan);
       const requiredWhenVisible = [
         ['[data-conditional-upload="pensionDetails"] input', pensionEntered],
-        ['[data-conditional-upload="notarizedDeclaration"] input', notarizedYes],
         ['[data-conditional-upload="noDoubleBenefitDeclaration"] input', noDoubleYes],
         ['[data-rent-details] input', workplace === 'किराये का'],
         ['[data-bank-loan-details] textarea', bankLoan],
@@ -256,7 +320,7 @@ export default function UserDashboardPage() {
       });
     };
     const normalizePayloadValue = (step, name, value) => {
-      if (step === 'step2' && ['otherDepartmentFunds', 'notarizedDeclaration', 'noDoubleBenefitDeclaration', 'experience'].includes(name)) {
+      if (step === 'step2' && ['otherDepartmentFunds', 'noDoubleBenefitDeclaration', 'experience'].includes(name)) {
         return value === '' ? null : yesNoToBoolean(value);
       }
       if (['familyIncome', 'otherDepartmentAmount', 'applicationProjectCost', 'applicationSupportAmount', 'annualRent', 'projectCost', 'supportAmount', 'contribution', 'materialCost1', 'materialCost2', 'materialCost3', 'materialCost4', 'otherMaterialCost'].includes(name)) {
@@ -326,8 +390,18 @@ export default function UserDashboardPage() {
       const record = loadRecord(step, response);
       updateStepCompletion(step, record);
       const form = forms[step];
+      if (step === 'step4') {
+        const bankDetails = getRecordValue(record, 'bank_details');
+        STEP4_BANK_DETAIL_FIELDS.forEach((name, index) => {
+          const value = getRecordValue(record, name)
+            ?? (Array.isArray(bankDetails) ? bankDetails[index] : bankDetails?.[name]);
+          setValue(form, name, value ?? '');
+          savedValuesRef.current.step4[name] = normalizePayloadValue(step, name, value ?? '');
+        });
+      }
       STEP_FIELDS[step].forEach((name) => {
-        if (step === 'step3' && ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof'].includes(name)) {
+        if (step === 'step4' && STEP4_BANK_DETAIL_FIELDS.includes(name)) return;
+        if (step === 'step3' && ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'noDoubleBenefitProof', 'bankPassbookFile'].includes(name)) {
           const url = getRecordValue(record, name);
           if (url) {
             showExistingFile(form, name, url);
@@ -337,11 +411,14 @@ export default function UserDashboardPage() {
         }
         let value = getRecordValue(record, name);
         if (name === 'birthDate' && typeof value === 'string') value = value.slice(0, 10);
-        if (step === 'step2' && ['otherDepartmentFunds', 'notarizedDeclaration', 'noDoubleBenefitDeclaration', 'experience'].includes(name)) value = booleanToYesNo(value);
+        if (step === 'step2' && ['otherDepartmentFunds', 'noDoubleBenefitDeclaration', 'experience'].includes(name)) value = booleanToYesNo(value);
         setValue(form, name, value ?? '');
         savedValuesRef.current[step][name] = normalizePayloadValue(step, name, value ?? '');
       });
-      if (step === 'step4') {
+      if (step === 'step2') {
+        updateStep2AmountFields(!getValue(form, 'applicationSupportAmount'));
+      } else if (step === 'step4') {
+        syncStep2CostsToStep4();
         const total = ['materialCost1', 'materialCost2', 'materialCost3', 'materialCost4', 'otherMaterialCost']
           .reduce((sum, name) => sum + (Number(getValue(form, name)) || 0), 0);
         const output = form?.querySelector('[data-material-total]');
@@ -399,7 +476,7 @@ export default function UserDashboardPage() {
         populateSelect(districtField, districts.length ? 'जनपद चुनें' : 'कोई जनपद उपलब्ध नहीं', districts);
         const matchedDistrict = districts.find((district) => normalizeDistrict(district) === normalizeDistrict(selectedDistrict)) || '';
         districtField.value = matchedDistrict;
-        districtField.disabled = districts.length === 0;
+        districtField.disabled = true;
         savedValuesRef.current.step4.businessDistrict = matchedDistrict;
         await loadBusinessProjects(matchedDistrict, selectedProject);
       } catch (error) {
@@ -423,6 +500,13 @@ export default function UserDashboardPage() {
       const stepSection = step === 'step4'
         ? businessSection
         : sections[Number(step.slice(-1)) - 1];
+      if (step === 'step2') {
+        const { invalidField } = updateStep2AmountFields();
+        if (invalidField) {
+          setMessage(step, invalidField.validationMessage || 'कृपया आय और परियोजना राशि की निर्धारित सीमा जांचें।', true);
+          return false;
+        }
+      }
       const changed = {};
       const overLimitField = Array.from(stepSection?.querySelectorAll(TEXT_FIELD_SELECTOR) || [])
         .find((field) => !field.disabled && field.offsetParent !== null && countWords(field.value) > MAX_TEXT_FIELD_WORDS);
@@ -482,10 +566,17 @@ export default function UserDashboardPage() {
             else body.append(apiName, value === null ? '' : String(value));
           });
         } else {
+          const bankDetailsChanged = step === 'step4'
+            && STEP4_BANK_DETAIL_FIELDS.some((name) => Object.prototype.hasOwnProperty.call(changed, name));
           body = {
             registration_id: registrationIdRef.current,
             registration: registrationIdRef.current,
-            ...Object.fromEntries(Object.entries(changed).map(([name, value]) => [toApiFieldName(name), value])),
+            ...Object.fromEntries(Object.entries(changed)
+              .filter(([name]) => !STEP4_BANK_DETAIL_FIELDS.includes(name))
+              .map(([name, value]) => [toApiFieldName(name), value])),
+            ...(bankDetailsChanged
+              ? { bank_details: STEP4_BANK_DETAIL_FIELDS.map((name) => changed[name] ?? getValue(form, name)) }
+              : {}),
           };
         }
         let response = await requestApplicationApi(`application/${step}/`, 'PUT', body);
@@ -504,11 +595,11 @@ export default function UserDashboardPage() {
           if (unconfirmedUploads.length) {
             throw new Error(`API ने इन दस्तावेज़ों के upload की पुष्टि नहीं की: ${unconfirmedUploads.join(', ')}`);
           }
-          ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof']
+          ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'noDoubleBenefitProof', 'bankPassbookFile']
             .forEach((name) => showExistingFile(form, name, getRecordValue(putRecord, name) || getRecordValue(getRecord, name)));
         } else if (step === 'step3') {
           const record = loadRecord(step, response);
-          ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof']
+          ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'noDoubleBenefitProof', 'bankPassbookFile']
             .forEach((name) => showExistingFile(form, name, getRecordValue(record, name)));
         }
         updateStepCompletion(step, loadRecord(step, response));
@@ -629,6 +720,17 @@ export default function UserDashboardPage() {
 
     const step1Handler = (event) => {
       const name = event.target?.name;
+      if (name === 'villageWard') {
+        setValue(businessForm, 'businessLocality', getValue(mainForm, 'villageWard'));
+      }
+      if (name === 'familyIncome' && Number(event.target.value) > MAX_FAMILY_INCOME) {
+        event.target.value = String(MAX_FAMILY_INCOME);
+      }
+      if (name === 'applicationProjectCost' && Number(event.target.value) > MAX_PROJECT_COST) {
+        event.target.value = String(MAX_PROJECT_COST);
+      }
+      if (name === 'applicationProjectCost') updateStep2AmountFields(true);
+      if (name === 'applicationSupportAmount') updateStep2AmountFields();
       refreshConditionalFields();
       const section = event.target?.closest('[data-form-step]');
       if (section?.dataset.validationAttempted) validateRequiredFields(section);
@@ -674,6 +776,16 @@ export default function UserDashboardPage() {
     processLinks.forEach((link, index) => {
       const handler = (event) => {
         event.preventDefault();
+        if (index >= 2) {
+          const certificateDate = fieldFor(mainForm, 'certificateIssueDate');
+          if (certificateDate && !certificateDate.checkValidity()) {
+            showStep(1);
+            sections[1].dataset.validationAttempted = 'true';
+            validateRequiredFields(sections[1]);
+            certificateDate.focus();
+            return;
+          }
+        }
         showStep(index);
       };
       link.addEventListener('click', handler); linkHandlers.push([link, handler]);
@@ -709,6 +821,22 @@ export default function UserDashboardPage() {
       }
       if (!getValue(businessForm, 'businessBlock')) {
         setMessage('step4', 'कृपया जनपद के लिए विकासखण्ड चुनें।', true);
+        return;
+      }
+      const step2Cost = getValue(mainForm, 'applicationProjectCost');
+      const step2Support = getValue(mainForm, 'applicationSupportAmount');
+      const { invalidField } = updateStep2AmountFields();
+      if (!step2Cost || step2Support === '' || invalidField) {
+        setMessage('step2', 'चरण 2 में परियोजना लागत और उसकी सीमा के भीतर सहयोग राशि भरें।', true);
+        showStep(1);
+        (invalidField || fieldFor(mainForm, step2Cost ? 'applicationSupportAmount' : 'applicationProjectCost'))?.focus();
+        return;
+      }
+      window.clearTimeout(timersRef.current.step2);
+      const step2Saved = await saveStep('step2');
+      if (!step2Saved) {
+        setMessage('step2', 'चरण 2 की राशि सहेजी नहीं जा सकी। कृपया फिर से प्रयास करें।', true);
+        showStep(1);
         return;
       }
       if (!previewConfirmedRef.current) {
@@ -779,6 +907,8 @@ export default function UserDashboardPage() {
               : (result.reason?.message || `${step.toUpperCase()} विवरण लोड नहीं हो सके।`), true);
           }
         });
+        setValue(mainForm, 'declarantName', getValue(mainForm, 'fullName'));
+        setValue(businessForm, 'businessLocality', getValue(mainForm, 'villageWard'));
         await loadBusinessDistricts(district, savedValuesRef.current.step4.businessBlock);
         refreshConditionalFields();
         showStep(getResumeStep());
@@ -901,7 +1031,7 @@ export default function UserDashboardPage() {
             </button>
           </div>
         )}
-        <form className="application-card registration-form" id="application-form" noValidate ref={applicationFormRef}>
+        <form className="application-card registration-form" id="application-form" data-react-managed noValidate ref={applicationFormRef}>
           <div className="form-topline">
             <div>
               <p className="section-kicker">मुख्यमंत्री एकल महिला स्वरोजगार योजना</p>
@@ -930,8 +1060,13 @@ export default function UserDashboardPage() {
               <p>एकल (निराश्रित) महिला, विधवा, परित्यक्ता, तलाकशुदा, किन्नर, अपराध एवं एसिड हमले से पीड़ित एकल (निराश्रित) महिलाओं व जिन महिलाओं के बच्चे अवयस्क / अविवाहित पुत्री हो, जो अकेले ही अपनी व अवयस्क बच्चों के पालन पोषण की जिम्मेदारी वहन कर रही हो व आर्थिक रूप से कमजोर हो। इसमें जिस वर्ग में हो, उसका उल्लेख करें।</p>
               <div className="category-options"> <label><input type="radio" name="category" value="एकल (निराश्रित) महिला" required /><span>एकल (निराश्रित) महिला</span></label> <label><input type="radio" name="category" value="विधवा" /><span>विधवा</span></label> <label><input type="radio" name="category" value="परित्यक्ता" /><span>परित्यक्ता</span></label> <label><input type="radio" name="category" value="तलाकशुदा" /><span>तलाकशुदा</span></label> <label><input type="radio" name="category" value="किन्नर" /><span>किन्नर</span></label> <label><input type="radio" name="category" value="अपराध एवं एसिड हमले से पीड़ित एकल (निराश्रित) महिलाओं" /><span>अपराध एवं एसिड हमले से पीड़ित एकल (निराश्रित) महिलाओं</span></label> <label><input type="radio" name="category" value="जिन महिलाओं के बच्चे अवयस्क / अविवाहित पुत्री हो, जो अकेले ही अपनी व अवयस्क बच्चों के पालन पोषण की जिम्मेदारी वहन कर रही हो व आर्थिक रूप से कमजोर हो" /><span>जिन महिलाओं के बच्चे अवयस्क / अविवाहित पुत्री हो, जो अकेले ही अपनी व अवयस्क बच्चों के पालन पोषण की जिम्मेदारी वहन कर रही हो व आर्थिक रूप से कमजोर हो</span></label> </div>
             </fieldset>
-            <div className="fields-grid fields-grid-short"> <label className="field"><span>पारिवारिक आय <b>*</b></span><input name="familyIncome" type="number" min="0" step="1" inputMode="numeric" required placeholder="रुपयों में" /></label> <label className="field"><span>पेंशन का विवरण <small>(यदि लागू हो)</small></span><input name="pensionDetails" type="text" placeholder="जैसे: विधवा / दिव्यांग पेंशन" /></label> </div>
-            <p className="form-hint">पारिवारिक आय और श्रेणी के प्रमाण-पत्र आवेदन के साथ संलग्न करें। पेंशन प्रमाण लागू होने पर साथ रखें।</p>
+            <div className="fields-grid fields-grid-short">
+              <label className="field"><span>पारिवारिक आय <b>*</b></span><input name="familyIncome" type="number" min="0" max="72000" step="1" inputMode="numeric" required placeholder="अधिकतम ₹72,000" aria-describedby="family-income-limit" /><small id="family-income-limit">अधिकतम ₹72,000 दर्ज करें।</small></label>
+              <label className="field"><span>प्रमाण-पत्र जारी दिनांक <b>*</b></span><input name="certificateIssueDate" type="date" min={CERTIFICATE_ISSUE_DATE_MIN} max={CERTIFICATE_ISSUE_DATE_MAX} required /><small>प्रमाण-पत्र 01 जुलाई 2025 से 01 जुलाई 2026 के बीच जारी होना चाहिए।</small></label>
+              <label className="field"><span>स्थायी निवास प्रमाण-पत्र संख्या <b>*</b></span><input name="permanentAddressProof" type="text" required placeholder="प्रमाण-पत्र संख्या दर्ज करें" /></label>
+              <label className="field"><span>पेंशन का विवरण <small>(यदि लागू हो)</small></span><input name="pensionDetails" type="text" placeholder="जैसे: विधवा / दिव्यांग पेंशन" /></label>
+            </div>
+            <p className="form-hint">पारिवारिक आय और श्रेणी के प्रमाण-पत्र आवेदन के साथ संलग्न करें। पेंशन प्रमाण लागू होने पर साथ रखें। विज्ञप्ति के अनुसार आय प्रमाण-पत्र वैध होना चाहिए।</p>
             <div className="fields-grid"> <label className="field"><span>चयनित व्यवसाय का नाम <b>*</b></span> <select name="business" required> <option value="">चयन करें</option> <option>कृषि</option><option>बागवानी</option><option>पशुपालन</option><option>कुक्कुट पालन</option><option>भेड़ / बकरी पालन</option><option>मत्स्य पालन</option><option>उद्यान</option><option>फल एवं खाद्य प्रसंस्करण</option><option>ब्यूटी पार्लर</option><option>बुटीक</option><option>रिपेयरिंग / अल्टरेशन / टेलरिंग</option><option>सौंदर्य प्रसाधन</option><option>जनरल स्टोर</option><option>जलपान / टिफिन सर्विस</option><option>कैंटीन / कैटरिंग</option><option>इलेक्ट्रीशियन</option><option>प्लंबर</option><option>डाटा एंट्री कार्य</option><option>कम्प्यूटर हार्डवेयर रिपेयरिंग</option><option>टेली कॉलिंग</option><option>हिन्दी कॉल सेंटर</option><option>अन्य इसी प्रकार के निजी व्यवसाय</option> </select> </label> </div>
             <fieldset className="choice-fieldset compact-choice">
               <legend>चयनित व्यवसाय हेतु पूर्व में किसी अन्य विभाग से धनराशि प्राप्त हुई है या नहीं <b>*</b></legend>
@@ -939,15 +1074,11 @@ export default function UserDashboardPage() {
             </fieldset>
             <div className="fields-grid fields-grid-short conditional-fields" data-funds-details="" hidden> <label className="field"><span>विभाग का नाम</span><input name="otherDepartmentName" type="text" placeholder="विभाग का नाम" /></label> <label className="field"><span>प्राप्त राशि (₹)</span><input name="otherDepartmentAmount" type="number" min="0" inputMode="numeric" placeholder="रुपयों में" /></label> </div>
             <fieldset className="choice-fieldset declaration-choice">
-              <legend>इस सम्बन्ध में नोटरीकृत घोषणापत्र संलग्न है या नहीं <b>*</b></legend>
-              <div className="inline-options"><label><input type="radio" name="notarizedDeclaration" value="हाँ" required /><span>हाँ</span></label><label><input type="radio" name="notarizedDeclaration" value="नहीं" /><span>नहीं</span></label></div>
-            </fieldset>
-            <fieldset className="choice-fieldset declaration-choice">
               <legend>इस सम्बन्ध में दोहरा लाभ सम्बन्धी नोटरीकृत स्वघोषणा प्रमाण पत्र संलग्न है या नहीं <b>*</b></legend>
               <div className="inline-options"><label><input type="radio" name="noDoubleBenefitDeclaration" value="हाँ" required /><span>हाँ</span></label><label><input type="radio" name="noDoubleBenefitDeclaration" value="नहीं" /><span>नहीं</span></label></div>
             </fieldset>
             <div className="fields-grid fields-grid-short"> <label className="field"><span>चयनित व्यवसाय से सम्बन्धित प्रशिक्षण / अनुभव प्राप्त है या नहीं <b>*</b></span><select name="experience" required><option value="">चयन करें</option><option value="हाँ">हाँ</option><option value="नहीं">नहीं</option></select></label> </div>
-            <div className="fields-grid fields-grid-short application-cost-fields"> <label className="field"><span>योजना की प्रस्तावित कुल लागत / धनराशि रु० <b>*</b></span><input name="applicationProjectCost" type="number" min="1" step="1" inputMode="numeric" required placeholder="कुल लागत रुपयों में" /></label> <label className="field"><span>योजना के तहत सहयोग धनराशि की मांग (अधिकतम रु० 1.50 लाख) <b>*</b></span><input name="applicationSupportAmount" type="number" min="0" max="150000" step="1" inputMode="numeric" required placeholder="अधिकतम 1.50 लाख" /></label> <label className="field"><span>लाभार्थी द्वारा देय 25% का माध्यम (लोन अथवा निजी स्रोतों से) <b>*</b></span><select name="applicationContributionSource" required><option value="">चयन करें</option><option>लोन</option><option>निजी स्रोतों से</option></select></label> </div>
+            <div className="fields-grid fields-grid-short application-cost-fields"> <label className="field"><span>योजना की प्रस्तावित कुल लागत / धनराशि रु० (अधिकतम ₹2 लाख) <b>*</b></span><input name="applicationProjectCost" type="number" min="1" max="200000" step="1" inputMode="numeric" required placeholder="अधिकतम ₹2,00,000" aria-describedby="project-cost-limit" /><small id="project-cost-limit">अधिकतम ₹2,00,000 दर्ज करें।</small></label> <label className="field"><span>योजना के तहत सहयोग धनराशि की मांग (अधिकतम 75% / ₹1.50 लाख) <b>*</b></span><input name="applicationSupportAmount" type="number" min="0" max="150000" step="1" inputMode="numeric" required placeholder="75% तक; राशि घटाई जा सकती है" /></label> <label className="field"><span>लाभार्थी द्वारा देय 25% का माध्यम (लोन अथवा निजी स्रोतों से) <b>*</b></span><select name="applicationContributionSource" required><option value="">चयन करें</option><option>लोन</option><option>निजी स्रोतों से</option></select></label> </div>
           </section>
           <section className="form-step" data-form-step="2" aria-labelledby="step-title-3">
             <div className="form-step-heading">
@@ -955,7 +1086,7 @@ export default function UserDashboardPage() {
               <h3 id="step-title-3">दस्तावेज एवं घोषणा</h3>
               <p>प्रमाण-पत्रों की साफ और पढ़ने योग्य प्रतियां अपलोड करें।</p><p className="form-hint" role={stepMessages.step3?.error ? 'alert' : 'status'}>{stepMessages.step3?.message || 'दस्तावेज चुनते ही अपलोड होंगे।'}</p>
             </div>
-            <div className="fields-grid"> <label className="field upload-field"><span>स्वप्रमाणित फोटो <b>*</b></span><input name="photo" type="file" accept=".jpg,.jpeg,.png,.pdf" required data-file-name="" /><small data-file-label="">JPG, PNG या PDF · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>स्थायी / मूल निवास प्रमाण पत्र (प्रति संलग्न करें) <b>*</b></span><input name="domicileProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>जन्म तिथि (प्रमाण की प्रति संलग्न करें) <b>*</b></span><input name="birthProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>वर्ग / श्रेणी (सम्बन्धित प्रमाण की प्रति संलग्न करें) <b>*</b></span><input name="categoryProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>पारिवारिक आय (प्रति संलग्न करें) <b>*</b></span><input name="incomeProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field" data-conditional-upload="pensionDetails" hidden><span>पेंशन प्रमाण (विधवा, परित्यक्ता, दिव्यांग आदि) <small>(विवरण भरने पर अनिवार्य)</small></span><input name="pensionProof" type="file" accept=".pdf,.jpg,.jpeg,.png" data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field" data-conditional-upload="notarizedDeclaration" hidden><span>नोटरीकृत घोषणापत्र <small>(ऊपर हाँ चुनने पर अनिवार्य)</small></span><input name="notarizedProof" type="file" accept=".pdf,.jpg,.jpeg,.png" data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field" data-conditional-upload="noDoubleBenefitDeclaration" hidden><span>दोहरा लाभ सम्बन्धी नोटरीकृत स्वघोषणा प्रमाण पत्र <small>(ऊपर हाँ चुनने पर अनिवार्य)</small></span><input name="noDoubleBenefitProof" type="file" accept=".pdf,.jpg,.jpeg,.png" data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> </div>
+            <div className="fields-grid"> <label className="field upload-field"><span>स्वप्रमाणित फोटो <b>*</b></span><input name="photo" type="file" accept=".jpg,.jpeg,.png,.pdf" required data-file-name="" /><small data-file-label="">JPG, PNG या PDF · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>स्थायी / मूल निवास प्रमाण पत्र (प्रति संलग्न करें) <b>*</b></span><input name="domicileProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>जन्म तिथि (प्रमाण की प्रति संलग्न करें) <b>*</b></span><input name="birthProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>वर्ग / श्रेणी (सम्बन्धित प्रमाण की प्रति संलग्न करें) <b>*</b></span><input name="categoryProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>पारिवारिक आय (प्रति संलग्न करें) <b>*</b></span><input name="incomeProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field" data-conditional-upload="pensionDetails" hidden><span>पेंशन प्रमाण (विधवा, परित्यक्ता, दिव्यांग आदि) <small>(विवरण भरने पर अनिवार्य)</small></span><input name="pensionProof" type="file" accept=".pdf,.jpg,.jpeg,.png" data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field" data-conditional-upload="noDoubleBenefitDeclaration" hidden><span>दोहरा लाभ सम्बन्धी नोटरीकृत स्वघोषणा प्रमाण पत्र <small>(ऊपर हाँ चुनने पर अनिवार्य)</small></span><input name="noDoubleBenefitProof" type="file" accept=".pdf,.jpg,.jpeg,.png" data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>बैंक पासबुक / वेतन विवरण <b>*</b></span><input name="bankPassbookFile" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> </div>
             <div className="applicant-declaration">
               <i className="fa-solid fa-check declaration-mark" aria-hidden="true"></i>
               <div>
@@ -963,11 +1094,11 @@ export default function UserDashboardPage() {
                 <p>प्रमाणित किया जाता है कि मेरे द्वारा उपरोक्त में दी गई समस्त सूचना एवं संलग्न दस्तावेज सत्य और सही है। यदि उपरोक्त से सम्बन्धित जानकारी गलत पायी जाती है तो मेरा आवेदन निरस्त किया जा सकता है। जिसके लिये मैं स्वयं जिम्मेदार रहूँगी।</p>
               </div>
             </div>
-            <div className="fields-grid fields-grid-short signature-fields"> <label className="field"><span>आवेदक का नाम <b>*</b></span><input name="declarantName" type="text" required placeholder="पूरा नाम" /></label> <label className="field"><span>महिला आवेदक के हस्ताक्षर <b>*</b></span><input name="signatureName" type="text" required placeholder="आवेदक के हस्ताक्षर" /></label> </div>
+            <div className="fields-grid fields-grid-short signature-fields"> <label className="field"><span>आवेदक का नाम <b>*</b></span><input name="declarantName" type="text" required disabled placeholder="चरण 1 से नाम आएगा" /></label> <label className="field"><span>महिला आवेदक के हस्ताक्षर <b>*</b></span><input name="signatureName" type="text" required placeholder="आवेदक के हस्ताक्षर" /></label> </div>
           </section>
           <div className="submission-message" data-submission-message="" role="status" hidden></div>
         </form>
-        <form className="application-card registration-form business-details-form" id="business-details-form" noValidate ref={businessFormRef} hidden>
+        <form className="application-card registration-form business-details-form" id="business-details-form" data-react-managed noValidate ref={businessFormRef} hidden>
           <div className="business-form-header">
             <p className="section-kicker">मुख्यमंत्री एकल महिला स्वरोजगार योजना</p>
             <h2>पात्र महिला लाभार्थी के व्यवसाय विवरण सम्बन्धी प्रपत्र</h2>
@@ -992,7 +1123,7 @@ export default function UserDashboardPage() {
                 </label>
                 <label className="field">
                   <span>ग्राम / मोहल्ला / तोक <b>*</b></span>
-                  <input name="businessLocality" type="text" required />
+                  <input name="businessLocality" type="text" required disabled placeholder="चरण 1 से ग्राम / वार्ड आएगा" />
                 </label>
               </div>
             </fieldset>
@@ -1003,8 +1134,8 @@ export default function UserDashboardPage() {
             <div className="fields-grid fields-grid-short conditional-fields" data-rent-details="" hidden> <label className="field"><span>यदि किराये पर, तो किराये की अनुमानित वार्षिक दर (₹) <b>*</b></span><input name="annualRent" type="number" min="0" step="1" inputMode="numeric" placeholder="वार्षिक किराया रुपयों में" /></label> </div>
             <h4>5. व्यवसाय / रोजगार हेतु कुल प्रस्तावित लागत का विवरण</h4>
             <div className="fields-grid fields-grid-short cost-fields">
-              <label className="field"><span>व्यवसाय / रोजगार की कुल प्रस्तावित धनराशि रु० <b>*</b></span><input name="projectCost" type="number" min="1" step="1" inputMode="numeric" required placeholder="कुल लागत रुपयों में" /></label>
-              <label className="field"><span>सहयोग धनराशि की मांग 75% (अधिकतम रु० 1.50 लाख) <b>*</b></span><input name="supportAmount" type="number" min="0" max="150000" step="1" inputMode="numeric" required placeholder="अधिकतम 1.50 लाख" /></label>
+              <label className="field"><span>व्यवसाय / रोजगार की कुल प्रस्तावित धनराशि रु० <b>*</b></span><input name="projectCost" type="number" min="1" max="200000" step="1" inputMode="numeric" required disabled placeholder="चरण 2 से राशि आएगी" /></label>
+              <label className="field"><span>सहयोग धनराशि की मांग 75% (अधिकतम रु० 1.50 लाख) <b>*</b></span><input name="supportAmount" type="number" min="0" max="150000" step="1" inputMode="numeric" required disabled placeholder="चरण 2 से राशि आएगी" /></label>
               <label className="field"><span>लाभार्थी द्वारा देय 25% अंशदान (बैंक ऋण अथवा निजी स्रोतों से) <b>*</b></span><input name="contribution" type="number" min="0" step="1" inputMode="numeric" required placeholder="रुपयों में" /></label>
               <div className="contribution-note" data-contribution-note="">परियोजना लागत का कम-से-कम 25% लाभार्थी का योगदान होना चाहिए।</div>
             </div>
@@ -1014,8 +1145,15 @@ export default function UserDashboardPage() {
             </fieldset>
             <div className="fields-grid fields-grid-short conditional-fields" data-bank-loan-details="" hidden> <label className="field"><span>बैंक ऋण (25%) लिये जाने की दशा में बैंक का विवरण <b>*</b></span><textarea name="bankLoanDetails" rows="3" placeholder="बैंक का नाम और ऋण का विवरण"></textarea></label> </div>
             <div className="fields-grid"> <label className="field"><span>प्रथम किश्त निर्गत किये जाने हेतु आवेदक महिला के आधार से लिंक बैंक खाते का पूर्ण विवरण <b>*</b></span><textarea name="linkedBankAccountDetails" rows="3" required placeholder="बैंक, शाखा, खाता संख्या और IFSC का विवरण"></textarea></label> <label className="field"><span>उक्त बैंक खाते में महिला लाभार्थी के 25% स्वयं के अंशदान अथवा बैंक ऋण का विवरण <b>*</b></span><textarea name="contributionAccountDetails" rows="3" required></textarea></label> </div>
+            <h4>6. बैंक विवरण</h4>
+            <div className="fields-grid fields-grid-short">
+              <label className="field"><span>खाताधारक का नाम <b>*</b></span><input name="bankDetailAccountHolder" type="text" required placeholder="उदाहरण: Rahul Kumar" /></label>
+              <label className="field"><span>बैंक का नाम <b>*</b></span><input name="bankDetailBankName" type="text" required placeholder="उदाहरण: State Bank of India" /></label>
+              <label className="field"><span>शाखा का नाम <b>*</b></span><input name="bankDetailBranch" type="text" required placeholder="उदाहरण: Dehradun Main Branch" /></label>
+              <label className="field"><span>IFSC कोड <b>*</b></span><input name="bankDetailIfsc" type="text" required maxLength="11" pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" placeholder="उदाहरण: SBIN0001234" /></label>
+            </div>
             <div className="business-materials">
-              <h4>6. परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री का विवरण</h4>
+              <h4>7. परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री का विवरण</h4>
               <div className="business-materials-table-wrap">
                 <table className="business-materials-table">
                   <caption className="visually-hidden">परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री का विवरण</caption>
