@@ -20,7 +20,9 @@ export default function UserHeader() {
         <img src={imageUrl('p4.jpeg')} alt="" />
         <span>
           <strong>UWCDS</strong>
-          <small>Applicant Portal</small>
+          <small>
+
+Uttarakhand Women & Child Development Society</small>
         </span>
       </a>
       <div className="user-dashboard-header-right">

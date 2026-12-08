@@ -14,8 +14,8 @@ export default function AdminLoginPage() {
   const [selectedRole, setSelectedRole] = useState('secretory');
 
   const roleLabels = {
-    secretory: 'Secretary',
-    director: 'Director',
+    secretory: 'अध्यक्ष, प्रबंध कार्यकारिणी',
+    director: 'उपाध्यक्ष, प्रबंध कार्यकारिणी',
     dpo: 'DPO',
     society: 'Society',
     'it-cell': 'IT Cell',
