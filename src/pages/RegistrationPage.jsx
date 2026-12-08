@@ -386,13 +386,13 @@ const RegistrationPage = () => {
       {/* Hero Section */}
       <section className="registration-hero">
         <div className="registration-container">
-          <div className="registration-hero-inner">
+          <div className="registration-hero-inner"> 
             <div>
               <span className="registration-hero-label">
                 Government Scheme Registration
               </span>
 
-              <h1>महिला स्वरोजगार योजना</h1>
+              <h1>मुख्यमंत्री एकल महिला स्वरोजगार योजना</h1>
 
               <p>
                 Register yourself for the Mukhyamantri Ekal Mahila
