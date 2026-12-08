@@ -1,0 +1,10 @@
+/* React application integration. Original site stylesheet is preserved unchanged. */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; }
+img { max-width: 100%; }
+button, input, select, textarea { font: inherit; }
+.scheme-dropdown.is-open .scheme-dropdown-menu { display: block; }
+@media (max-width: 860px) {
+  .registration-nav-bar.navigation-open { display: block; }
+}

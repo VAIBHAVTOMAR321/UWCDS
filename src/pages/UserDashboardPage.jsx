@@ -1,0 +1,669 @@
+import React, { useEffect, useRef, useState } from 'react';
+import SiteFooter from '../components/SiteFooter.jsx';
+import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
+import UserHeader from '../components/UserHeader.jsx';
+import UserLeftNav from '../components/UserLeftNav.jsx';
+
+const API_BASE_URL = 'https://mahadevaaya.com/cmekalmahilayojana/cmekalmahilayojana_backend/api/';
+
+const getCsrfToken = () => {
+  const cookie = document.cookie.split('; ').find((item) => item.startsWith('csrftoken='));
+  return cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : '';
+};
+
+async function requestApplicationApi(endpoint, method = 'GET', body = null, allowRefresh = true) {
+  const csrfToken = getCsrfToken();
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    method,
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      ...(!isFormData && body ? { 'Content-Type': 'application/json' } : {}),
+      ...(method !== 'GET' && csrfToken ? { 'X-CSRFToken': csrfToken } : {}),
+    },
+    ...(body ? { body: isFormData ? body : JSON.stringify(body) } : {}),
+  });
+
+  if (response.status === 401 && allowRefresh) {
+    const refreshResponse = await fetch(`${API_BASE_URL}refresh-token/`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: csrfToken ? { 'X-CSRFToken': csrfToken } : {},
+    });
+    if (refreshResponse.ok) return requestApplicationApi(endpoint, method, body, false);
+  }
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message || data.detail || data.error || `${endpoint} request failed (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+const STEP_FIELDS = {
+  step1: ['guardianName', 'motherName', 'villageWard', 'developmentProject', 'birthDate'],
+  step2: ['category', 'familyIncome', 'pensionDetails', 'business', 'otherDepartmentFunds', 'otherDepartmentName', 'otherDepartmentAmount', 'notarizedDeclaration', 'noDoubleBenefitDeclaration', 'experience', 'applicationProjectCost', 'applicationSupportAmount', 'applicationContributionSource'],
+  step3: ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof', 'declarantName', 'signatureName'],
+  step4: ['businessName', 'businessDistrict', 'businessBlock', 'businessLocality', 'workplaceType', 'annualRent', 'projectCost', 'supportAmount', 'contribution', 'contributionSource', 'bankLoanDetails', 'linkedBankAccountDetails', 'contributionAccountDetails', 'materialDescription1', 'materialCost1', 'materialDescription2', 'materialCost2', 'materialDescription3', 'materialCost3', 'materialDescription4', 'materialCost4', 'otherMaterial', 'otherMaterialCost'],
+};
+
+const yesNoToBoolean = (value) => value === 'हाँ' || value === 'Yes' || value === true;
+const booleanToYesNo = (value) => value === true ? 'हाँ' : value === false ? 'नहीं' : '';
+
+const DISTRICT_LABELS = {
+  almora: 'अल्मोड़ा',
+  bageshwar: 'बागेश्वर',
+  chamoli: 'चमोली',
+  champawat: 'चम्पावत',
+  dehradun: 'देहरादून',
+  haridwar: 'हरिद्वार',
+  nainital: 'नैनीताल',
+  'pauri garhwal': 'पौड़ी गढ़वाल',
+  pithoragarh: 'पिथौरागढ़',
+  rudraprayag: 'रुद्रप्रयाग',
+  'tehri garhwal': 'टिहरी गढ़वाल',
+  'udham singh nagar': 'ऊधम सिंह नगर',
+  uttarkashi: 'उत्तरकाशी',
+};
+
+/** Converted from the supplied userdashboard.html; original wording and structure retained. */
+export default function UserDashboardPage() {
+  const applicationFormRef = useRef(null);
+  const registrationIdRef = useRef(null);
+  const [registrationMessage, setRegistrationMessage] = useState('पंजीकरण विवरण लोड हो रहा है…');
+  const [registrationError, setRegistrationError] = useState(false);
+  const [maskedAadhaar, setMaskedAadhaar] = useState('');
+  const [step1SaveMessage, setStep1SaveMessage] = useState('');
+  const [step1SaveError, setStep1SaveError] = useState(false);
+
+  const businessFormRef = useRef(null);
+  const savedValuesRef = useRef({ step1: {}, step2: {}, step3: {}, step4: {} });
+  const timersRef = useRef({});
+  const savingRef = useRef({});
+  const [stepMessages, setStepMessages] = useState({});
+
+  useEffect(() => {
+    let isMounted = true;
+    const mainForm = applicationFormRef.current;
+    const businessForm = businessFormRef.current;
+    const forms = { step1: mainForm, step2: mainForm, step3: mainForm, step4: businessForm };
+    const sections = mainForm ? Array.from(mainForm.querySelectorAll('[data-form-step]')) : [];
+    const businessSection = businessForm?.querySelector('.business-details-section');
+    let currentStep = 0;
+
+    const setMessage = (step, message, error = false) => {
+      if (isMounted) {
+        setStepMessages((previous) => ({ ...previous, [step]: { message, error } }));
+        if (step === 'step1') { setStep1SaveMessage(message); setStep1SaveError(error); }
+      }
+    };
+    const fieldFor = (form, name) => form?.elements.namedItem(name);
+    const getValue = (form, name) => {
+      const field = fieldFor(form, name);
+      if (!field) return '';
+      if (field instanceof RadioNodeList) return field.value || '';
+      if (field.type === 'file') return field.files?.[0] || null;
+      return String(field.value ?? '').trim();
+    };
+    const setValue = (form, name, value) => {
+      const field = fieldFor(form, name);
+      if (!field || value === undefined || value === null) return;
+      if (field instanceof RadioNodeList) {
+        const radioValue = typeof value === 'boolean' ? booleanToYesNo(value) : String(value);
+        Array.from(field).forEach((radio) => { radio.checked = radio.value === radioValue; });
+        return;
+      }
+      if (field.type === 'file') return; // Browsers do not allow setting a file input programmatically.
+      field.value = String(value);
+    };
+    const refreshConditionalFields = () => {
+      const fundsYes = yesNoToBoolean(getValue(mainForm, 'otherDepartmentFunds'));
+      const pensionEntered = Boolean(getValue(mainForm, 'pensionDetails'));
+      const notarizedYes = yesNoToBoolean(getValue(mainForm, 'notarizedDeclaration'));
+      const noDoubleYes = yesNoToBoolean(getValue(mainForm, 'noDoubleBenefitDeclaration'));
+      const workplace = getValue(businessForm, 'workplaceType');
+      const bankLoan = getValue(businessForm, 'contributionSource') === 'बैंक ऋण';
+      const toggle = (selector, visible) => {
+        const element = document.querySelector(selector);
+        if (element) element.hidden = !visible;
+      };
+      toggle('[data-funds-details]', fundsYes);
+      toggle('[data-conditional-upload="pensionDetails"]', pensionEntered);
+      toggle('[data-conditional-upload="notarizedDeclaration"]', notarizedYes);
+      toggle('[data-conditional-upload="noDoubleBenefitDeclaration"]', noDoubleYes);
+      toggle('[data-rent-details]', workplace === 'किराये का');
+      toggle('[data-bank-loan-details]', bankLoan);
+      const requiredWhenVisible = [
+        ['[data-conditional-upload="pensionDetails"] input', pensionEntered],
+        ['[data-conditional-upload="notarizedDeclaration"] input', notarizedYes],
+        ['[data-conditional-upload="noDoubleBenefitDeclaration"] input', noDoubleYes],
+        ['[data-rent-details] input', workplace === 'किराये का'],
+        ['[data-bank-loan-details] textarea', bankLoan],
+      ];
+      requiredWhenVisible.forEach(([selector, required]) => {
+        const field = document.querySelector(selector);
+        if (field && !field.dataset.existingUploaded) field.required = required;
+      });
+    };
+    const normalizePayloadValue = (step, name, value) => {
+      if (step === 'step2' && ['otherDepartmentFunds', 'notarizedDeclaration', 'noDoubleBenefitDeclaration', 'experience'].includes(name)) {
+        return value === '' ? null : yesNoToBoolean(value);
+      }
+      if (['familyIncome', 'otherDepartmentAmount', 'applicationProjectCost', 'applicationSupportAmount', 'annualRent', 'projectCost', 'supportAmount', 'contribution', 'materialCost1', 'materialCost2', 'materialCost3', 'materialCost4', 'otherMaterialCost'].includes(name)) {
+        return value === '' ? null : Number(value);
+      }
+      return value === '' ? (name === 'birthDate' ? null : '') : value;
+    };
+    const getComparable = (step, name, form) => {
+      const value = getValue(form, name);
+      if (value instanceof File) return value;
+      return normalizePayloadValue(step, name, value);
+    };
+    const updateSavedValue = (step, name, value) => {
+      if (value instanceof File) {
+        savedValuesRef.current[step][name] = value.name;
+      } else {
+        savedValuesRef.current[step][name] = value;
+      }
+    };
+    const isSame = (a, b) => {
+      if (a instanceof File || b instanceof File) return a === b;
+      return String(a ?? '') === String(b ?? '');
+    };
+
+    const loadRecord = (step, response) => {
+      const records = Array.isArray(response?.data) ? response.data : [];
+      return records.find((record) => String(record.registrationId ?? record.registration_id) === String(registrationIdRef.current)) || records[0] || {};
+    };
+
+    const loadStep = async (step) => {
+      const endpoint = `application/${step}/`;
+      const response = await requestApplicationApi(endpoint, 'GET');
+      if (!isMounted) return;
+      const record = loadRecord(step, response);
+      const form = forms[step];
+      STEP_FIELDS[step].forEach((name) => {
+        if (step === 'step3' && ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof'].includes(name)) {
+          const url = record[name];
+          if (url) {
+            const input = fieldFor(form, name);
+            if (input) {
+              input.required = false;
+              input.dataset.existingUploaded = 'true';
+              let link = input.parentElement?.querySelector(`[data-existing-file="${name}"]`);
+              if (!link) {
+                link = document.createElement('a');
+                link.dataset.existingFile = name;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.textContent = 'पहले से अपलोड दस्तावेज देखें';
+                input.parentElement?.appendChild(link);
+              }
+              link.href = url;
+            }
+            savedValuesRef.current[step][name] = '';
+            return;
+          }
+        }
+        let value = record[name];
+        if (step === 'step2' && ['otherDepartmentFunds', 'notarizedDeclaration', 'noDoubleBenefitDeclaration', 'experience'].includes(name)) value = booleanToYesNo(value);
+        setValue(form, name, value ?? '');
+        savedValuesRef.current[step][name] = normalizePayloadValue(step, name, value ?? '');
+      });
+      if (step === 'step4') {
+        const total = ['materialCost1', 'materialCost2', 'materialCost3', 'materialCost4', 'otherMaterialCost']
+          .reduce((sum, name) => sum + (Number(getValue(form, name)) || 0), 0);
+        const output = form?.querySelector('[data-material-total]');
+        if (output) output.textContent = total.toLocaleString('en-IN');
+      }
+    };
+
+    const saveStep = async (step, force = false) => {
+      if (!isMounted || savingRef.current[step]) return;
+      if (!registrationIdRef.current) {
+        setMessage(step, 'पंजीकरण विवरण लोड होने तक प्रतीक्षा करें।', true);
+        return false;
+      }
+      const form = forms[step];
+      const changed = {};
+      if (step === 'step3') {
+        const tooLarge = STEP_FIELDS.step3.map((name) => fieldFor(form, name))
+          .find((field) => field?.type === 'file' && field.files?.[0] && field.files[0].size > 5 * 1024 * 1024);
+        if (tooLarge) {
+          setMessage(step, `${tooLarge.files[0].name}: फ़ाइल का आकार 5 MB से अधिक है।`, true);
+          return false;
+        }
+      }
+      STEP_FIELDS[step].forEach((name) => {
+        const field = fieldFor(form, name);
+        if (!field) return;
+        const raw = getValue(form, name);
+        if (step === 'step3' && field.type === 'file') {
+          if (raw instanceof File && raw.name !== savedValuesRef.current[step][name]) changed[name] = raw;
+          return;
+        }
+        const current = getComparable(step, name, form);
+        if (!isSame(current, savedValuesRef.current[step][name])) changed[name] = current;
+      });
+
+      // Step 4 is the final submission. Send all Step 4 values only when
+      // the user explicitly presses the final submit button.
+      if (step === 'step4' && force) {
+        STEP_FIELDS.step4.forEach((name) => {
+          const field = fieldFor(form, name);
+          if (field) changed[name] = getComparable(step, name, form);
+        });
+      }
+
+      if (!Object.keys(changed).length) {
+        setMessage(step, 'सभी बदलाव सहेजे गए हैं।');
+        return true;
+      }
+
+      savingRef.current[step] = true;
+      setMessage(step, 'बदलाव सहेजे जा रहे हैं…');
+      try {
+        let body;
+        if (step === 'step3') {
+          body = new FormData();
+          body.append('registration_id', String(registrationIdRef.current));
+          Object.entries(changed).forEach(([name, value]) => {
+            if (value instanceof File) body.append(name, value, value.name);
+            else body.append(name, value === null ? '' : String(value));
+          });
+        } else {
+          body = { registration_id: registrationIdRef.current, ...changed };
+        }
+        await requestApplicationApi(`application/${step}/`, 'PUT', body);
+        Object.entries(changed).forEach(([name, value]) => updateSavedValue(step, name, value));
+        setMessage(step, step === 'step4' ? 'आवेदन सफलतापूर्वक जमा हो गया।' : 'बदलाव सफलतापूर्वक सहेजे गए।');
+        if (step === 'step3') {
+          Object.entries(changed).forEach(([name, value]) => {
+            if (value instanceof File) {
+              const input = fieldFor(form, name);
+              if (input) input.required = false;
+            }
+          });
+        }
+      } catch (error) {
+        console.error(error);
+        setMessage(step, error.message || 'बदलाव सहेजे नहीं जा सके।', true);
+        return false;
+      } finally {
+        savingRef.current[step] = false;
+        const hasMore = step !== 'step4' && STEP_FIELDS[step].some((name) => {
+          const field = fieldFor(form, name);
+          if (!field) return false;
+          if (step === 'step3' && field.type === 'file') return false;
+          return !isSame(getComparable(step, name, form), savedValuesRef.current[step][name]);
+        });
+        if (hasMore && isMounted) scheduleSave(step);
+      }
+      return true;
+    };
+
+    const scheduleSave = (step) => {
+      if (!registrationIdRef.current) return;
+      window.clearTimeout(timersRef.current[step]);
+      setMessage(step, 'बदलाव सहेजे जा रहे हैं…');
+      timersRef.current[step] = window.setTimeout(() => saveStep(step), step === 'step3' ? 250 : 700);
+    };
+
+    const showStep = (index) => {
+      currentStep = Math.max(0, Math.min(3, index));
+      sections.forEach((section, i) => { section.classList.toggle('is-visible', i === currentStep); section.hidden = i !== currentStep; });
+      if (businessForm) { businessForm.hidden = currentStep !== 3; businessForm.style.display = currentStep === 3 ? '' : 'none'; }
+      if (mainForm) mainForm.querySelectorAll('[data-submit-application]').forEach((button) => { button.textContent = currentStep === 2 ? 'दस्तावेज सहेजें' : 'आवेदन जमा करें'; });
+      const activeLink = document.querySelectorAll('.registration-process-top a');
+      activeLink.forEach((link, i) => link.classList.toggle('is-active', i === currentStep));
+      const target = currentStep === 3 ? businessForm : sections[currentStep];
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const addStepControls = () => {
+      sections.forEach((section, index) => {
+        if (section.querySelector('[data-step-controls]')) return;
+        const controls = document.createElement('div');
+        controls.dataset.stepControls = 'true';
+        controls.className = 'registration-form-actions';
+        if (index > 0) {
+          const back = document.createElement('button');
+          back.type = 'button'; back.className = 'registration-reset'; back.textContent = 'पिछला चरण';
+          back.addEventListener('click', () => showStep(index - 1)); controls.appendChild(back);
+        }
+        const next = document.createElement('button');
+        next.type = 'button'; next.className = 'registration-submit';
+        next.textContent = index === 0 ? 'सहेजें और आगे बढ़ें' : index === 2 ? 'व्यवसाय विवरण पर जाएँ' : 'अगला चरण';
+        next.addEventListener('click', async () => {
+          const requiredFields = Array.from(section.querySelectorAll('input[required], select[required], textarea[required]'))
+            .filter((field) => !field.disabled && field.offsetParent !== null);
+          const invalid = requiredFields.find((field) => !field.checkValidity());
+          if (invalid) { invalid.reportValidity(); return; }
+          const saved = await saveStep(index === 0 ? 'step1' : index === 1 ? 'step2' : 'step3');
+          if (saved) showStep(index + 1);
+        });
+        controls.appendChild(next);
+        section.appendChild(controls);
+      });
+      if (businessSection && !businessSection.querySelector('[data-business-back]')) {
+        const back = document.createElement('button');
+        back.type = 'button'; back.className = 'registration-reset'; back.dataset.businessBack = 'true';
+        back.textContent = 'दस्तावेज चरण पर वापस जाएँ'; back.addEventListener('click', () => showStep(2));
+        businessSection.appendChild(back);
+      }
+    };
+
+    const step1Handler = (event) => {
+      const name = event.target?.name;
+      refreshConditionalFields();
+      if (STEP_FIELDS.step1.includes(name)) scheduleSave('step1');
+      if (STEP_FIELDS.step2.includes(name)) scheduleSave('step2');
+      if (STEP_FIELDS.step3.includes(name)) scheduleSave('step3');
+    };
+    const step4Handler = (event) => {
+      const name = event.target?.name;
+      refreshConditionalFields();
+      if (STEP_FIELDS.step4.includes(name)) {
+        if (name.startsWith('materialCost')) {
+          const total = ['materialCost1', 'materialCost2', 'materialCost3', 'materialCost4', 'otherMaterialCost']
+            .reduce((sum, fieldName) => sum + (Number(getValue(businessForm, fieldName)) || 0), 0);
+          const output = businessForm?.querySelector('[data-material-total]');
+          if (output) output.textContent = total.toLocaleString('en-IN');
+        }
+      }
+    };
+    const processLinks = document.querySelectorAll('.registration-process-top a');
+    const linkHandlers = [];
+    processLinks.forEach((link, index) => {
+      const handler = (event) => { event.preventDefault(); showStep(index); };
+      link.addEventListener('click', handler); linkHandlers.push([link, handler]);
+    });
+    const submitMain = (event) => {
+      event.preventDefault();
+      const step = currentStep === 0 ? 'step1' : currentStep === 1 ? 'step2' : 'step3';
+      saveStep(step);
+    };
+    const submitBusiness = (event) => {
+      event.preventDefault();
+      const required = Array.from(businessForm.querySelectorAll('input[required], select[required], textarea[required]'))
+        .filter((field) => !field.disabled && field.offsetParent !== null);
+      const invalid = required.find((field) => !field.checkValidity());
+      if (invalid) { invalid.reportValidity(); return; }
+      saveStep('step4', true);
+    };
+
+    mainForm?.addEventListener('input', step1Handler);
+    mainForm?.addEventListener('change', step1Handler);
+    businessForm?.addEventListener('input', step4Handler);
+    businessForm?.addEventListener('change', step4Handler);
+    mainForm?.addEventListener('submit', submitMain);
+    businessForm?.addEventListener('submit', submitBusiness);
+
+    const loadApplication = async () => {
+      try {
+        const registrationResponse = await requestApplicationApi('my-registration/', 'GET');
+        if (!isMounted) return;
+        const registration = Array.isArray(registrationResponse)
+          ? registrationResponse[0]
+          : (registrationResponse?.data
+              ? (Array.isArray(registrationResponse.data) ? registrationResponse.data[0] : registrationResponse.data)
+              : registrationResponse);
+        if (!registration) {
+          setRegistrationMessage('कोई पंजीकरण विवरण नहीं मिला।');
+          return;
+        }
+        const district = typeof registration.district === 'string'
+          ? DISTRICT_LABELS[registration.district.trim().toLowerCase()] || registration.district
+          : '';
+        const masked = typeof registration.adhar_no === 'string' && /^\d{12}$/.test(registration.adhar_no.trim())
+          ? `XXXXXXXX${registration.adhar_no.trim().slice(-4)}` : registration.adhar_no || '';
+        setFieldValue(mainForm, 'fullName', registration.mahila_name || '');
+        setFieldValue(mainForm, 'mobile', registration.mobile || '');
+        setFieldValue(mainForm, 'email', registration.email || '');
+        setFieldValue(mainForm, 'district', district);
+        if (registration.adhar_no && /^\d{12}$/.test(registration.adhar_no.trim())) setFieldValue(mainForm, 'aadhaar', registration.adhar_no.trim());
+        else setMaskedAadhaar(masked);
+        setFieldValue(businessForm, 'businessApplicantName', registration.mahila_name || '');
+        registrationIdRef.current = registration.id;
+
+        const endpoints = ['step1', 'step2', 'step3', 'step4'];
+        const results = await Promise.allSettled(endpoints.map(loadStep));
+        if (!isMounted) return;
+        results.forEach((result, index) => {
+          if (result.status === 'rejected') {
+            const step = endpoints[index];
+            setMessage(step, result.reason?.status === 404
+              ? `Backend में ${step.toUpperCase()} API route अभी उपलब्ध नहीं है।`
+              : (result.reason?.message || `${step.toUpperCase()} विवरण लोड नहीं हो सके।`), true);
+          }
+        });
+        refreshConditionalFields();
+        setRegistrationMessage('पंजीकरण विवरण सफलतापूर्वक लोड हुआ।');
+      } catch (error) {
+        console.error(error);
+        if (!isMounted) return;
+        setRegistrationError(true);
+        setRegistrationMessage(error.message || 'पंजीकरण विवरण लोड नहीं हो सका।');
+      }
+    };
+
+    addStepControls();
+    showStep(0);
+    loadApplication();
+    return () => {
+      isMounted = false;
+      Object.values(timersRef.current).forEach((timer) => window.clearTimeout(timer));
+      mainForm?.removeEventListener('input', step1Handler);
+      mainForm?.removeEventListener('change', step1Handler);
+      businessForm?.removeEventListener('input', step4Handler);
+      businessForm?.removeEventListener('change', step4Handler);
+      mainForm?.removeEventListener('submit', submitMain);
+      businessForm?.removeEventListener('submit', submitBusiness);
+      linkHandlers.forEach(([link, handler]) => link.removeEventListener('click', handler));
+    };
+  }, []);
+
+  const setFieldValue = (form, name, value) => {
+    const field = form?.elements.namedItem(name);
+    if (field && value !== null && value !== undefined && !(field instanceof RadioNodeList)) field.value = String(value);
+  };
+
+  return (
+    <div className="registration-page user-dashboard-page">
+       <ContactAccessibilityBar /> <UserHeader />
+  <div className="user-dashboard-shell">
+    <UserLeftNav />
+    <main className="user-dashboard-main" id="main-content">
+  <section className="application-section registration-application">
+    <div className="registration-container application-layout registration-layout">
+      <div className="registration-content">
+        <div className="registration-process-card registration-process-top">
+          <h2>आवेदन प्रक्रिया</h2>
+          <a href="#step-title-1"><span><i className="fa-solid fa-user" aria-hidden="true"></i></span><b>व्यक्तिगत<br />जानकारी</b></a>
+          <a href="#step-title-2"><span><i className="fa-solid fa-briefcase" aria-hidden="true"></i></span><b>पात्रता, आय,<br />व्यवसाय एवं परियोजना</b></a>
+          <a href="#step-title-3"><span><i className="fa-solid fa-file-upload" aria-hidden="true"></i></span><b>दस्तावेज<br />एवं घोषणा</b></a>
+          <a href="#business-details-title" data-process-business=""><span><i className="fa-solid fa-store" aria-hidden="true"></i></span><b>व्यवसाय विवरण<br />सम्बन्धी प्रपत्र</b></a>
+        </div>
+        <form className="application-card registration-form" id="application-form" noValidate ref={applicationFormRef}>
+          <div className="form-topline">
+            <div>
+              <p className="section-kicker">मुख्यमंत्री एकल महिला स्वरोजगार योजना</p>
+              <h2>आवेदक का विवरण</h2>
+            </div>
+            <span className="required-note"><b aria-hidden="true">*</b> अनिवार्य जानकारी</span>
+          </div>
+          <div className="form-notice">
+            <i className="fa-solid fa-circle-info" aria-hidden="true"></i>
+            <p>कृपया जानकारी अपने प्रमाण-पत्रों के अनुसार भरें। <b>इस प्रारूप से आवेदन जमा नहीं होता।</b></p>
+          </div>
+          <section className="form-step is-visible" data-form-step="0" aria-labelledby="step-title-1">
+            <div className="form-step-heading">
+              <span aria-hidden="true">01</span>
+              <h3 id="step-title-1">व्यक्तिगत जानकारी</h3>
+              <p>आवेदक की पहचान और स्थायी पते का विवरण।</p>
+              <p className="form-hint" role={registrationError ? 'alert' : 'status'}>{registrationMessage}</p>
+               <p className="form-hint" role={step1SaveError ? 'alert' : 'status'}>{step1SaveMessage}</p>
+            </div>
+            <div className="fields-grid"> <label className="field"><span>महिला का नाम <b>*</b></span><input name="fullName" type="text" autoComplete="name" required readOnly placeholder="प्रमाण-पत्र के अनुसार नाम" /></label> <label className="field"><span>पिता / पति का नाम <b>*</b></span><input name="guardianName" type="text" required placeholder="पिता या पति का पूरा नाम" /></label> <label className="field"><span>माता का नाम <b>*</b></span><input name="motherName" type="text" required placeholder="माता का पूरा नाम" /></label> <label className="field"><span>ग्राम / वार्ड का नाम <b>*</b></span><input name="villageWard" type="text" autoComplete="address-level3" required placeholder="गांव या वार्ड का नाम" /></label> <label className="field"><span>बाल विकास परियोजना का नाम <b>*</b></span><input name="developmentProject" type="text" required placeholder="परियोजना का नाम" /></label> <label className="field"><span>जनपद का नाम <b>*</b></span><select name="district" required disabled><option value="">जनपद चुनें</option><option>अल्मोड़ा</option><option>बागेश्वर</option><option>चमोली</option><option>चम्पावत</option><option>देहरादून</option><option>हरिद्वार</option><option>नैनीताल</option><option>पौड़ी गढ़वाल</option><option>पिथौरागढ़</option><option>रुद्रप्रयाग</option><option>टिहरी गढ़वाल</option><option>ऊधम सिंह नगर</option><option>उत्तरकाशी</option></select></label> <label className="field"><span>आधार कार्ड संख्या <b>*</b></span><input name="aadhaar" type="text" readOnly inputMode="numeric" autoComplete="off" pattern="[0-9]{12}" maxLength="12" required placeholder="12 अंकों की संख्या" aria-describedby="aadhaar-hint" /><small id="aadhaar-hint">केवल 12 अंकों की संख्या दर्ज करें।{maskedAadhaar ? ` पंजीकृत आधार: ${maskedAadhaar}` : ''}</small></label> <label className="field"><span>मोबाइल नम्बर <b>*</b></span><input name="mobile" type="tel" readOnly inputMode="numeric" autoComplete="tel" pattern="[6-9][0-9]{9}" maxLength="10" required placeholder="10 अंकों का मोबाइल नम्बर" /></label> <label className="field"><span>ईमेल</span><input name="email" type="email" autoComplete="email" readOnly /></label> <label className="field"><span>जन्म तिथि (प्रमाण की प्रति संलग्न करें) <b>*</b></span><input name="birthDate" type="date" required /></label> </div>
+          </section>
+          <section className="form-step" data-form-step="1" aria-labelledby="step-title-2">
+            <div className="form-step-heading">
+              <span aria-hidden="true">02</span>
+              <h3 id="step-title-2">पात्रता, आय, व्यवसाय एवं परियोजना</h3>
+              <p>श्रेणी, आय, व्यवसाय चुनें और परियोजना लागत व अंशदान की जानकारी दें।</p><p className="form-hint" role={stepMessages.step2?.error ? 'alert' : 'status'}>{stepMessages.step2?.message || 'जानकारी स्वतः सहेजी जाएगी।'}</p>
+            </div>
+            <fieldset className="choice-fieldset">
+              <legend>वर्ग / श्रेणी <b>*</b></legend>
+              <p>एकल (निराश्रित) महिला, विधवा, परित्यक्ता, तलाकशुदा, किन्नर, अपराध एवं एसिड हमले से पीड़ित एकल (निराश्रित) महिलाओं व जिन महिलाओं के बच्चे अवयस्क / अविवाहित पुत्री हो, जो अकेले ही अपनी व अवयस्क बच्चों के पालन पोषण की जिम्मेदारी वहन कर रही हो व आर्थिक रूप से कमजोर हो। इसमें जिस वर्ग में हो, उसका उल्लेख करें।</p>
+              <div className="category-options"> <label><input type="radio" name="category" value="एकल (निराश्रित) महिला" required /><span>एकल (निराश्रित) महिला</span></label> <label><input type="radio" name="category" value="विधवा" /><span>विधवा</span></label> <label><input type="radio" name="category" value="परित्यक्ता" /><span>परित्यक्ता</span></label> <label><input type="radio" name="category" value="तलाकशुदा" /><span>तलाकशुदा</span></label> <label><input type="radio" name="category" value="किन्नर" /><span>किन्नर</span></label> <label><input type="radio" name="category" value="अपराध एवं एसिड हमले से पीड़ित एकल (निराश्रित) महिलाओं" /><span>अपराध एवं एसिड हमले से पीड़ित एकल (निराश्रित) महिलाओं</span></label> <label><input type="radio" name="category" value="जिन महिलाओं के बच्चे अवयस्क / अविवाहित पुत्री हो, जो अकेले ही अपनी व अवयस्क बच्चों के पालन पोषण की जिम्मेदारी वहन कर रही हो व आर्थिक रूप से कमजोर हो" /><span>जिन महिलाओं के बच्चे अवयस्क / अविवाहित पुत्री हो, जो अकेले ही अपनी व अवयस्क बच्चों के पालन पोषण की जिम्मेदारी वहन कर रही हो व आर्थिक रूप से कमजोर हो</span></label> </div>
+            </fieldset>
+            <div className="fields-grid fields-grid-short"> <label className="field"><span>पारिवारिक आय <b>*</b></span><input name="familyIncome" type="number" min="0" step="1" inputMode="numeric" required placeholder="रुपयों में" /></label> <label className="field"><span>पेंशन का विवरण <small>(यदि लागू हो)</small></span><input name="pensionDetails" type="text" placeholder="जैसे: विधवा / दिव्यांग पेंशन" /></label> </div>
+            <p className="form-hint">पारिवारिक आय और श्रेणी के प्रमाण-पत्र आवेदन के साथ संलग्न करें। पेंशन प्रमाण लागू होने पर साथ रखें।</p>
+            <div className="fields-grid"> <label className="field"><span>चयनित व्यवसाय का नाम <b>*</b></span> <select name="business" required> <option value="">चयन करें</option> <option>कृषि</option><option>बागवानी</option><option>पशुपालन</option><option>कुक्कुट पालन</option><option>भेड़ / बकरी पालन</option><option>मत्स्य पालन</option><option>उद्यान</option><option>फल एवं खाद्य प्रसंस्करण</option><option>ब्यूटी पार्लर</option><option>बुटीक</option><option>रिपेयरिंग / अल्टरेशन / टेलरिंग</option><option>सौंदर्य प्रसाधन</option><option>जनरल स्टोर</option><option>जलपान / टिफिन सर्विस</option><option>कैंटीन / कैटरिंग</option><option>इलेक्ट्रीशियन</option><option>प्लंबर</option><option>डाटा एंट्री कार्य</option><option>कम्प्यूटर हार्डवेयर रिपेयरिंग</option><option>टेली कॉलिंग</option><option>हिन्दी कॉल सेंटर</option><option>अन्य इसी प्रकार के निजी व्यवसाय</option> </select> </label> </div>
+            <fieldset className="choice-fieldset compact-choice">
+              <legend>चयनित व्यवसाय हेतु पूर्व में किसी अन्य विभाग से धनराशि प्राप्त हुई है या नहीं <b>*</b></legend>
+              <div className="inline-options"><label><input type="radio" name="otherDepartmentFunds" value="हाँ" required /><span>हाँ</span></label><label><input type="radio" name="otherDepartmentFunds" value="नहीं" /><span>नहीं</span></label></div>
+            </fieldset>
+            <div className="fields-grid fields-grid-short conditional-fields" data-funds-details="" hidden> <label className="field"><span>विभाग का नाम</span><input name="otherDepartmentName" type="text" placeholder="विभाग का नाम" /></label> <label className="field"><span>प्राप्त राशि (₹)</span><input name="otherDepartmentAmount" type="number" min="0" inputMode="numeric" placeholder="रुपयों में" /></label> </div>
+            <fieldset className="choice-fieldset declaration-choice">
+              <legend>इस सम्बन्ध में नोटरीकृत घोषणापत्र संलग्न है या नहीं <b>*</b></legend>
+              <div className="inline-options"><label><input type="radio" name="notarizedDeclaration" value="हाँ" required /><span>हाँ</span></label><label><input type="radio" name="notarizedDeclaration" value="नहीं" /><span>नहीं</span></label></div>
+            </fieldset>
+            <fieldset className="choice-fieldset declaration-choice">
+              <legend>इस सम्बन्ध में दोहरा लाभ सम्बन्धी नोटरीकृत स्वघोषणा प्रमाण पत्र संलग्न है या नहीं <b>*</b></legend>
+              <div className="inline-options"><label><input type="radio" name="noDoubleBenefitDeclaration" value="हाँ" required /><span>हाँ</span></label><label><input type="radio" name="noDoubleBenefitDeclaration" value="नहीं" /><span>नहीं</span></label></div>
+            </fieldset>
+            <div className="fields-grid fields-grid-short"> <label className="field"><span>चयनित व्यवसाय से सम्बन्धित प्रशिक्षण / अनुभव प्राप्त है या नहीं <b>*</b></span><select name="experience" required><option value="">चयन करें</option><option value="हाँ">हाँ</option><option value="नहीं">नहीं</option></select></label> </div>
+            <div className="fields-grid fields-grid-short application-cost-fields"> <label className="field"><span>योजना की प्रस्तावित कुल लागत / धनराशि रु० <b>*</b></span><input name="applicationProjectCost" type="number" min="1" step="1" inputMode="numeric" required placeholder="कुल लागत रुपयों में" /></label> <label className="field"><span>योजना के तहत सहयोग धनराशि की मांग (अधिकतम रु० 1.50 लाख) <b>*</b></span><input name="applicationSupportAmount" type="number" min="0" max="150000" step="1" inputMode="numeric" required placeholder="अधिकतम 1.50 लाख" /></label> <label className="field"><span>लाभार्थी द्वारा देय 25% का माध्यम (लोन अथवा निजी स्रोतों से) <b>*</b></span><select name="applicationContributionSource" required><option value="">चयन करें</option><option>लोन</option><option>निजी स्रोतों से</option></select></label> </div>
+          </section>
+          <section className="form-step" data-form-step="2" aria-labelledby="step-title-3">
+            <div className="form-step-heading">
+              <span aria-hidden="true">03</span>
+              <h3 id="step-title-3">दस्तावेज एवं घोषणा</h3>
+              <p>प्रमाण-पत्रों की साफ और पढ़ने योग्य प्रतियां अपलोड करें।</p><p className="form-hint" role={stepMessages.step3?.error ? 'alert' : 'status'}>{stepMessages.step3?.message || 'दस्तावेज चुनते ही अपलोड होंगे।'}</p>
+            </div>
+            <div className="fields-grid"> <label className="field upload-field"><span>स्वप्रमाणित फोटो <b>*</b></span><input name="photo" type="file" accept=".jpg,.jpeg,.png,.pdf" required data-file-name="" /><small data-file-label="">JPG, PNG या PDF · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>स्थायी / मूल निवास प्रमाण पत्र (प्रति संलग्न करें) <b>*</b></span><input name="domicileProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>जन्म तिथि (प्रमाण की प्रति संलग्न करें) <b>*</b></span><input name="birthProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>वर्ग / श्रेणी (सम्बन्धित प्रमाण की प्रति संलग्न करें) <b>*</b></span><input name="categoryProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field"><span>पारिवारिक आय (प्रति संलग्न करें) <b>*</b></span><input name="incomeProof" type="file" accept=".pdf,.jpg,.jpeg,.png" required data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field" data-conditional-upload="pensionDetails" hidden><span>पेंशन प्रमाण (विधवा, परित्यक्ता, दिव्यांग आदि) <small>(विवरण भरने पर अनिवार्य)</small></span><input name="pensionProof" type="file" accept=".pdf,.jpg,.jpeg,.png" data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field" data-conditional-upload="notarizedDeclaration" hidden><span>नोटरीकृत घोषणापत्र <small>(ऊपर हाँ चुनने पर अनिवार्य)</small></span><input name="notarizedProof" type="file" accept=".pdf,.jpg,.jpeg,.png" data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> <label className="field upload-field" data-conditional-upload="noDoubleBenefitDeclaration" hidden><span>दोहरा लाभ सम्बन्धी नोटरीकृत स्वघोषणा प्रमाण पत्र <small>(ऊपर हाँ चुनने पर अनिवार्य)</small></span><input name="noDoubleBenefitProof" type="file" accept=".pdf,.jpg,.jpeg,.png" data-file-name="" /><small data-file-label="">PDF, JPG या PNG · अधिकतम 5 MB</small></label> </div>
+            <div className="applicant-declaration">
+              <i className="fa-solid fa-check declaration-mark" aria-hidden="true"></i>
+              <div>
+                <strong>आवेदक की घोषणा</strong>
+                <p>प्रमाणित किया जाता है कि मेरे द्वारा उपरोक्त में दी गई समस्त सूचना एवं संलग्न दस्तावेज सत्य और सही है। यदि उपरोक्त से सम्बन्धित जानकारी गलत पायी जाती है तो मेरा आवेदन निरस्त किया जा सकता है। जिसके लिये मैं स्वयं जिम्मेदार रहूँगी।</p>
+              </div>
+            </div>
+            <div className="fields-grid fields-grid-short signature-fields"> <label className="field"><span>आवेदक का नाम <b>*</b></span><input name="declarantName" type="text" required placeholder="पूरा नाम" /></label> <label className="field"><span>महिला आवेदक के हस्ताक्षर <b>*</b></span><input name="signatureName" type="text" required placeholder="आवेदक के हस्ताक्षर" /></label> </div>
+          </section>
+          <div className="registration-form-actions"> <button className="registration-reset" type="reset"><i className="fa-solid fa-rotate-left" aria-hidden="true"></i> रीसेट करें</button> <button className="registration-submit" type="submit" data-submit-application=""><i className="fa-solid fa-paper-plane" aria-hidden="true"></i> आवेदन जमा करें</button> </div>
+          <div className="submission-message" data-submission-message="" role="status" hidden></div>
+        </form>
+        <form className="application-card registration-form business-details-form" id="business-details-form" noValidate ref={businessFormRef} hidden>
+          <div className="business-form-header">
+            <p className="section-kicker">मुख्यमंत्री एकल महिला स्वरोजगार योजना</p>
+            <h2>पात्र महिला लाभार्थी के व्यवसाय विवरण सम्बन्धी प्रपत्र</h2>
+          </div>
+          <div className="form-notice">
+            <i className="fa-solid fa-circle-info" aria-hidden="true"></i>
+            <p>यह मुख्य आवेदन प्रारूप से अलग प्रपत्र है। पहले आवेदन और आवश्यक दस्तावेज जमा करने के बाद इसे भरें।</p>
+          </div>
+          <section className="business-details-section" aria-labelledby="business-details-title">
+            <h3 id="business-details-title" className="visually-hidden">पात्र महिला लाभार्थी के व्यवसाय विवरण सम्बन्धी प्रपत्र</h3><p className="form-hint" role={stepMessages.step4?.error ? 'alert' : 'status'}>{stepMessages.step4?.message || 'व्यवसाय विवरण स्वतः सहेजा जाएगा।'}</p>
+            <div className="fields-grid"> <label className="field"><span>महिला आवेदक का नाम</span><input name="businessApplicantName" type="text" readOnly data-applicant-name="" /></label> <label className="field"><span>व्यवसाय का नाम <b>*</b></span><input name="businessName" type="text" required /></label> </div>
+            <fieldset className="choice-fieldset">
+              <legend>व्यवसाय / रोजगार स्थल का पूर्ण पता <b>*</b></legend>
+              <div className="fields-grid business-address-grid"> <label className="field"><span>जनपद <b>*</b></span><select name="businessDistrict" required><option value="">जनपद चुनें</option><option>अल्मोड़ा</option><option>बागेश्वर</option><option>चमोली</option><option>चम्पावत</option><option>देहरादून</option><option>हरिद्वार</option><option>नैनीताल</option><option>पौड़ी गढ़वाल</option><option>पिथौरागढ़</option><option>रुद्रप्रयाग</option><option>टिहरी गढ़वाल</option><option>ऊधम सिंह नगर</option><option>उत्तरकाशी</option></select></label> <label className="field"><span>विकासखण्ड / तहसील <b>*</b></span><input name="businessBlock" type="text" required /></label> <label className="field"><span>ग्राम / मोहल्ला / तोक <b>*</b></span><input name="businessLocality" type="text" required /></label> </div>
+            </fieldset>
+            <fieldset className="choice-fieldset">
+              <legend>दुकान / कार्यस्थल का विवरण <b>*</b></legend>
+              <div className="inline-options"> <label><input type="radio" name="workplaceType" value="स्वयं का स्वामित्व" required /><span>स्वयं का स्वामित्व</span></label> <label><input type="radio" name="workplaceType" value="किराये का" /><span>किराये का</span></label> </div>
+            </fieldset>
+            <div className="fields-grid fields-grid-short conditional-fields" data-rent-details="" hidden> <label className="field"><span>यदि किराये पर, तो किराये की अनुमानित वार्षिक दर (₹) <b>*</b></span><input name="annualRent" type="number" min="0" step="1" inputMode="numeric" placeholder="वार्षिक किराया रुपयों में" /></label> </div>
+            <h4>5. व्यवसाय / रोजगार हेतु कुल प्रस्तावित लागत का विवरण</h4>
+            <div className="fields-grid fields-grid-short cost-fields">
+              <label className="field"><span>व्यवसाय / रोजगार की कुल प्रस्तावित धनराशि रु० <b>*</b></span><input name="projectCost" type="number" min="1" step="1" inputMode="numeric" required placeholder="कुल लागत रुपयों में" /></label>
+              <label className="field"><span>सहयोग धनराशि की मांग 75% (अधिकतम रु० 1.50 लाख) <b>*</b></span><input name="supportAmount" type="number" min="0" max="150000" step="1" inputMode="numeric" required placeholder="अधिकतम 1.50 लाख" /></label>
+              <label className="field"><span>लाभार्थी द्वारा देय 25% अंशदान (बैंक ऋण अथवा निजी स्रोतों से) <b>*</b></span><input name="contribution" type="number" min="0" step="1" inputMode="numeric" required placeholder="रुपयों में" /></label>
+              <div className="contribution-note" data-contribution-note="">परियोजना लागत का कम-से-कम 25% लाभार्थी का योगदान होना चाहिए।</div>
+            </div>
+            <fieldset className="choice-fieldset">
+              <legend>लाभार्थी द्वारा देय 25% अंशदान का स्रोत <b>*</b></legend>
+              <div className="inline-options"> <label><input type="radio" name="contributionSource" value="बैंक ऋण" required /><span>बैंक ऋण</span></label> <label><input type="radio" name="contributionSource" value="निजी स्रोतों से" /><span>निजी स्रोतों से</span></label> </div>
+            </fieldset>
+            <div className="fields-grid fields-grid-short conditional-fields" data-bank-loan-details="" hidden> <label className="field"><span>बैंक ऋण (25%) लिये जाने की दशा में बैंक का विवरण <b>*</b></span><textarea name="bankLoanDetails" rows="3" placeholder="बैंक का नाम और ऋण का विवरण"></textarea></label> </div>
+            <div className="fields-grid"> <label className="field"><span>प्रथम किश्त निर्गत किये जाने हेतु आवेदक महिला के आधार से लिंक बैंक खाते का पूर्ण विवरण <b>*</b></span><textarea name="linkedBankAccountDetails" rows="3" required placeholder="बैंक, शाखा, खाता संख्या और IFSC का विवरण"></textarea></label> <label className="field"><span>उक्त बैंक खाते में महिला लाभार्थी के 25% स्वयं के अंशदान अथवा बैंक ऋण का विवरण <b>*</b></span><textarea name="contributionAccountDetails" rows="3" required></textarea></label> </div>
+            <div className="business-materials">
+              <h4>6. परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री का विवरण</h4>
+              <div className="business-materials-table-wrap">
+                <table className="business-materials-table">
+                  <caption className="visually-hidden">परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री का विवरण</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">क्रसं</th>
+                      <th scope="col">परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री</th>
+                      <th scope="col">कुल प्रस्तावित लागत (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">1</th>
+                      <td><input type="text" name="materialDescription1" aria-label="परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री 1" /></td>
+                      <td><input type="number" min="0" step="1" inputMode="numeric" name="materialCost1" data-material-cost="" aria-label="कुल प्रस्तावित लागत, सामग्री 1" /></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">2</th>
+                      <td><input type="text" name="materialDescription2" aria-label="परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री 2" /></td>
+                      <td><input type="number" min="0" step="1" inputMode="numeric" name="materialCost2" data-material-cost="" aria-label="कुल प्रस्तावित लागत, सामग्री 2" /></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">3</th>
+                      <td><input type="text" name="materialDescription3" aria-label="परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री 3" /></td>
+                      <td><input type="number" min="0" step="1" inputMode="numeric" name="materialCost3" data-material-cost="" aria-label="कुल प्रस्तावित लागत, सामग्री 3" /></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4</th>
+                      <td><input type="text" name="materialDescription4" aria-label="परिसम्पत्ति एवं अन्य व्यावसायिक सामग्री 4" /></td>
+                      <td><input type="number" min="0" step="1" inputMode="numeric" name="materialCost4" data-material-cost="" aria-label="कुल प्रस्तावित लागत, सामग्री 4" /></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">5</th>
+                      <td><label className="visually-hidden" htmlFor="other-material">अन्य आवश्यक सामग्री</label><input id="other-material" type="text" name="otherMaterial" value="अन्य आवश्यक सामग्री" readOnly /></td>
+                      <td><input type="number" min="0" step="1" inputMode="numeric" name="otherMaterialCost" data-material-cost="" aria-label="कुल प्रस्तावित लागत, अन्य आवश्यक सामग्री" /></td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row" colSpan="2">कुल योग</th>
+                      <td><output data-material-total="">0</output></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <p className="form-hint">सामग्री का कुल योग, ऊपर दर्ज की गई प्रस्तावित कुल लागत से मिलाएँ।</p>
+            </div>
+          </section>
+          <div className="registration-form-actions"> <button className="registration-reset" type="reset"><i className="fa-solid fa-rotate-left" aria-hidden="true"></i> रीसेट करें</button> <button className="registration-submit" type="submit"><i className="fa-solid fa-paper-plane" aria-hidden="true"></i> व्यवसाय विवरण जमा करें</button> </div>
+          <div className="submission-message" data-business-submission-message="" role="status" hidden></div>
+        </form>
+      </div>
+      <aside className="application-sidebar registration-sidebar" id="form-help">
+
+        <div className="sidebar-card sidebar-card-tint">
+          <p className="section-kicker">योजना की मुख्य जानकारी</p>
+          <div className="sidebar-stat"><i className="fa-solid fa-indian-rupee-sign" aria-hidden="true"></i><strong>₹1.5 लाख</strong><span>तक मांगी गई सहायता</span></div>
+          <div className="sidebar-stat"><i className="fa-solid fa-percent" aria-hidden="true"></i><strong>25%</strong><span>लाभार्थी का योगदान</span></div>
+        </div>
+        <a className="sidebar-back" href="/"><i className="fa-solid fa-arrow-left" aria-hidden="true"></i> योजना के मुखपृष्ठ पर जाएं</a>
+      </aside>
+    </div>
+  </section>
+</main>
+  </div>
+  <SiteFooter />
+    </div>
+  );
+}
+
+
+
+

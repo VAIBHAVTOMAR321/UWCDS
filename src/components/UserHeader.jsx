@@ -1,0 +1,41 @@
+﻿import React from 'react';
+import { useAuth } from '../context/AuthContext.jsx';
+import { imageUrl } from '../utils/imageUrl.js';
+
+export default function UserHeader() {
+  const { logout } = useAuth();
+
+  async function handleLogout() {
+    try {
+      await logout();
+      window.location.assign('/login');
+    } catch (error) {
+      window.alert(error.message || 'लॉग आउट नहीं हो सका। कृपया फिर से प्रयास करें।');
+    }
+  }
+
+  return (
+    <header className="user-dashboard-header">
+      <a className="user-dashboard-brand" href="/" aria-label="UWCDS homepage">
+        <img src={imageUrl('p4.jpeg')} alt="" />
+        <span>
+          <strong>UWCDS</strong>
+          <small>Applicant Portal</small>
+        </span>
+      </a>
+      <div className="user-dashboard-header-right">
+        <span className="user-dashboard-avatar" aria-hidden="true">
+          <i className="fa-solid fa-user"></i>
+        </span>
+        <div>
+          <strong>आवेदक पोर्टल</strong>
+          <small>मुख्यमंत्री एकल महिला स्वरोजगार योजना</small>
+        </div>
+        <button className="user-dashboard-logout" type="button" onClick={handleLogout}>
+          <i className="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
+          <span>लॉग आउट</span>
+        </button>
+      </div>
+    </header>
+  );
+}
