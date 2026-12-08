@@ -6,6 +6,8 @@ import UserLeftNav from '../components/UserLeftNav.jsx';
 import { API_BASE_URL } from '../services/apiConfig.js';
 import './UserDashboardPage.css';
 
+const CDPO_DROPDOWN_URL = 'https://mahadevaaya.com/wecdallaward/wecdallaward_backend/api/cdpo-dropdown/';
+
 const getCsrfToken = () => {
   const cookie = document.cookie.split('; ').find((item) => item.startsWith('csrftoken='));
   return cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : '';
@@ -43,6 +45,24 @@ async function requestApplicationApi(endpoint, method = 'GET', body = null, allo
   return data;
 }
 
+async function fetchCdpoDropdownOptions(params = {}) {
+  const url = new URL(CDPO_DROPDOWN_URL);
+  Object.entries(params).forEach(([name, value]) => url.searchParams.set(name, value));
+  const response = await fetch(url.toString(), {
+    headers: { Accept: 'application/json' },
+  });
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error('जनपद/विकासखण्ड API ने अमान्य प्रतिक्रिया दी।');
+  }
+  if (!response.ok || data.success !== true || !Array.isArray(data.data)) {
+    throw new Error(data.message || data.detail || data.error || `जनपद/विकासखण्ड सूची लोड नहीं हुई (${response.status})।`);
+  }
+  return data.data;
+}
+
 const STEP_FIELDS = {
   step1: ['guardianName', 'motherName', 'villageWard', 'developmentProject', 'birthDate'],
   step2: ['category', 'familyIncome', 'pensionDetails', 'business', 'otherDepartmentFunds', 'otherDepartmentName', 'otherDepartmentAmount', 'notarizedDeclaration', 'noDoubleBenefitDeclaration', 'experience', 'applicationProjectCost', 'applicationSupportAmount', 'applicationContributionSource'],
@@ -60,6 +80,15 @@ const isStepSubmitted = (step, status) => {
   const normalized = normalizeStatus(status);
   if (step === 'step4') return normalized === 'complete' || normalized === 'completed';
   return status === true || [step, 'submitted', 'complete', 'completed'].includes(normalized);
+};
+const MAX_TEXT_FIELD_WORDS = 150;
+const TEXT_FIELD_SELECTOR = 'input:not([type]), input[type="text"], textarea';
+const countWords = (value) => String(value ?? '').trim().split(/\s+/).filter(Boolean).length;
+const setWordLimitValidity = (field) => {
+  if (!field.matches(TEXT_FIELD_SELECTOR)) return;
+  field.setCustomValidity(countWords(field.value) > MAX_TEXT_FIELD_WORDS
+    ? `अधिकतम ${MAX_TEXT_FIELD_WORDS} शब्द दर्ज करें।`
+    : '');
 };
 
 const DISTRICT_LABELS = {
@@ -93,7 +122,6 @@ export default function UserDashboardPage() {
 
   const businessFormRef = useRef(null);
   const previewConfirmedRef = useRef(false);
-  const finalSubmittedRef = useRef(false);
   const savedValuesRef = useRef({ step1: {}, step2: {}, step3: {}, step4: {} });
   const stepCompletionRef = useRef({ step1: false, step2: false, step3: false, step4: false });
   const timersRef = useRef({});
@@ -108,6 +136,7 @@ export default function UserDashboardPage() {
     const sections = mainForm ? Array.from(mainForm.querySelectorAll('[data-form-step]')) : [];
     const businessSection = businessForm?.querySelector('.business-details-section');
     let currentStep = 0;
+    let projectRequestId = 0;
 
     const setMessage = (step, message, error = false) => {
       if (isMounted) {
@@ -137,10 +166,13 @@ export default function UserDashboardPage() {
       error.remove();
     };
     const validateRequiredFields = (container) => {
-      const requiredFields = Array.from(container.querySelectorAll('input[required], select[required], textarea[required]'))
+      const requiredFields = Array.from(container.querySelectorAll(
+        `input[required], select[required], textarea[required], ${TEXT_FIELD_SELECTOR}`
+      ))
         .filter((field) => !field.disabled && field.offsetParent !== null);
       let firstInvalid = null;
       requiredFields.forEach((field) => {
+        setWordLimitValidity(field);
         if (field.checkValidity()) {
           clearRequiredError(container, field);
           return;
@@ -192,6 +224,7 @@ export default function UserDashboardPage() {
       }
       if (field.type === 'file') return; // Browsers do not allow setting a file input programmatically.
       field.value = String(value);
+      setWordLimitValidity(field);
     };
     const refreshConditionalFields = () => {
       const fundsYes = yesNoToBoolean(getValue(mainForm, 'otherDepartmentFunds'));
@@ -316,6 +349,66 @@ export default function UserDashboardPage() {
       }
     };
 
+    const getDropdownNames = (records, field) => Array.from(new Set(
+      records.map((record) => typeof record?.[field] === 'string' ? record[field].trim() : '').filter(Boolean)
+    ));
+    const populateSelect = (select, placeholder, options) => {
+      select.replaceChildren(new Option(placeholder, ''));
+      options.forEach((value) => select.add(new Option(value, value)));
+    };
+    const normalizeDistrict = (value) => {
+      const normalized = String(value ?? '').trim().toLowerCase().replace(/[^a-z]/g, '');
+      if (normalized === 'nainital') return 'nanital';
+      if (normalized === 'udhamsinghnagar') return 'udamsinghnagar';
+      return normalized;
+    };
+    const loadBusinessProjects = async (district, selectedProject = '') => {
+      const projectField = fieldFor(businessForm, 'businessBlock');
+      if (!projectField) return;
+      const requestId = ++projectRequestId;
+      projectField.disabled = true;
+      populateSelect(projectField, district ? 'विकासखण्ड लोड हो रहे हैं…' : 'पहले जनपद चुनें', []);
+      if (!district) return;
+
+      try {
+        const records = await fetchCdpoDropdownOptions({ district });
+        if (!isMounted || requestId !== projectRequestId) return;
+        const projects = getDropdownNames(records, 'project_name');
+        populateSelect(projectField, projects.length ? 'विकासखण्ड चुनें' : 'कोई विकासखण्ड उपलब्ध नहीं', projects);
+        const selected = projects.find((project) =>
+          project.toLowerCase() === String(selectedProject ?? '').trim().toLowerCase()
+        ) || '';
+        projectField.value = selected;
+        projectField.disabled = projects.length === 0;
+        savedValuesRef.current.step4.businessBlock = selected;
+      } catch (error) {
+        if (!isMounted || requestId !== projectRequestId) return;
+        populateSelect(projectField, 'विकासखण्ड लोड नहीं हो सका', []);
+        setMessage('step4', error.message || 'विकासखण्ड सूची लोड नहीं हो सकी।', true);
+      }
+    };
+    const loadBusinessDistricts = async (selectedDistrict, selectedProject) => {
+      const districtField = fieldFor(businessForm, 'businessDistrict');
+      if (!districtField) return;
+      districtField.disabled = true;
+      populateSelect(districtField, 'जनपद लोड हो रहे हैं…', []);
+      try {
+        const records = await fetchCdpoDropdownOptions();
+        if (!isMounted) return;
+        const districts = getDropdownNames(records, 'district');
+        populateSelect(districtField, districts.length ? 'जनपद चुनें' : 'कोई जनपद उपलब्ध नहीं', districts);
+        const matchedDistrict = districts.find((district) => normalizeDistrict(district) === normalizeDistrict(selectedDistrict)) || '';
+        districtField.value = matchedDistrict;
+        districtField.disabled = districts.length === 0;
+        savedValuesRef.current.step4.businessDistrict = matchedDistrict;
+        await loadBusinessProjects(matchedDistrict, selectedProject);
+      } catch (error) {
+        if (!isMounted) return;
+        populateSelect(districtField, 'जनपद लोड नहीं हो सका', []);
+        setMessage('step4', error.message || 'जनपद सूची लोड नहीं हो सकी।', true);
+      }
+    };
+
     const saveStep = async (step, force = false) => {
       if (!isMounted) return false;
       while (savingRef.current[step] && isMounted) {
@@ -327,7 +420,18 @@ export default function UserDashboardPage() {
         return false;
       }
       const form = forms[step];
+      const stepSection = step === 'step4'
+        ? businessSection
+        : sections[Number(step.slice(-1)) - 1];
       const changed = {};
+      const overLimitField = Array.from(stepSection?.querySelectorAll(TEXT_FIELD_SELECTOR) || [])
+        .find((field) => !field.disabled && field.offsetParent !== null && countWords(field.value) > MAX_TEXT_FIELD_WORDS);
+      if (overLimitField) {
+        setWordLimitValidity(overLimitField);
+        setMessage(step, `प्रत्येक टेक्स्ट फ़ील्ड में अधिकतम ${MAX_TEXT_FIELD_WORDS} शब्द दर्ज करें।`, true);
+        overLimitField.focus();
+        return false;
+      }
       if (step === 'step3') {
         const tooLarge = STEP_FIELDS.step3.map((name) => fieldFor(form, name))
           .find((field) => field?.type === 'file' && field.files?.[0] && field.files[0].size > 5 * 1024 * 1024);
@@ -466,14 +570,9 @@ export default function UserDashboardPage() {
       window.alert(message);
     };
     const showStep = (index) => {
-      if (finalSubmittedRef.current) return;
       currentStep = Math.max(0, Math.min(3, index));
       sections.forEach((section, i) => { section.classList.toggle('is-visible', i === currentStep); section.hidden = i !== currentStep; });
       if (businessForm) { businessForm.hidden = currentStep !== 3; businessForm.style.display = currentStep === 3 ? '' : 'none'; }
-      if (mainForm) mainForm.querySelectorAll('[data-submit-application]').forEach((button) => {
-        button.textContent = currentStep === 2 ? 'दस्तावेज सहेजें' : 'आवेदन जमा करें';
-        button.hidden = currentStep === 2;
-      });
       const activeLink = document.querySelectorAll('.registration-process-top a');
       activeLink.forEach((link, i) => {
         link.classList.toggle('is-active', i === currentStep);
@@ -493,12 +592,15 @@ export default function UserDashboardPage() {
         controls.className = 'registration-form-actions';
         if (index > 0) {
           const back = document.createElement('button');
-          back.type = 'button'; back.className = 'registration-reset'; back.textContent = 'पिछला चरण';
-          back.addEventListener('click', () => showStep(index - 1)); controls.appendChild(back);
+          back.type = 'button';
+          back.className = 'registration-reset';
+          back.textContent = 'पिछला चरण';
+          back.addEventListener('click', () => showStep(index - 1));
+          controls.appendChild(back);
         }
         const next = document.createElement('button');
         next.type = 'button'; next.className = 'registration-submit';
-        next.textContent = index === 0 ? 'सहेजें और आगे बढ़ें' : index === 2 ? 'व्यवसाय विवरण पर जाएँ' : 'अगला चरण';
+        next.textContent = 'सहेजें और आगे बढ़ें';
         next.addEventListener('click', async () => {
           section.dataset.validationAttempted = 'true';
           const invalid = validateRequiredFields(section);
@@ -516,8 +618,11 @@ export default function UserDashboardPage() {
       });
       if (businessSection && !businessSection.querySelector('[data-business-back]')) {
         const back = document.createElement('button');
-        back.type = 'button'; back.className = 'registration-reset'; back.dataset.businessBack = 'true';
-        back.textContent = 'दस्तावेज चरण पर वापस जाएँ'; back.addEventListener('click', () => showStep(2));
+        back.type = 'button';
+        back.className = 'registration-reset';
+        back.dataset.businessBack = 'true';
+        back.textContent = 'दस्तावेज चरण पर वापस जाएँ';
+        back.addEventListener('click', () => showStep(2));
         businessSection.appendChild(back);
       }
     };
@@ -547,6 +652,13 @@ export default function UserDashboardPage() {
       refreshConditionalFields();
       if (businessSection?.dataset.validationAttempted) validateRequiredFields(businessSection);
       updateProcessLinks();
+      if (name === 'businessDistrict' && event.type === 'change') {
+        setValue(businessForm, 'businessBlock', '');
+        savedValuesRef.current.step4.businessBlock = '';
+        setMessage('step4', '');
+        loadBusinessProjects(event.target.value);
+        return;
+      }
       if (STEP_FIELDS.step4.includes(name)) {
         if (name.startsWith('materialCost')) {
           const total = ['materialCost1', 'materialCost2', 'materialCost3', 'materialCost4', 'otherMaterialCost']
@@ -556,24 +668,18 @@ export default function UserDashboardPage() {
         }
       }
     };
+    const wordLimitHandler = (event) => setWordLimitValidity(event.target);
     const processLinks = document.querySelectorAll('.registration-process-top a');
     const linkHandlers = [];
     processLinks.forEach((link, index) => {
       const handler = (event) => {
         event.preventDefault();
-        if (!finalSubmittedRef.current) showStep(index);
+        showStep(index);
       };
       link.addEventListener('click', handler); linkHandlers.push([link, handler]);
     });
     const lockApplicationSteps = () => {
-      finalSubmittedRef.current = true;
       setIsFinalSubmitted(true);
-      processLinks.forEach((link) => {
-        link.classList.add('is-locked');
-        link.setAttribute('aria-disabled', 'true');
-        link.removeAttribute('aria-current');
-        link.tabIndex = -1;
-      });
       [mainForm, businessForm].forEach((form) => {
         form?.querySelectorAll('input, select, textarea, button').forEach((field) => { field.disabled = true; });
       });
@@ -597,6 +703,14 @@ export default function UserDashboardPage() {
         const invalid = validateRequiredFields(businessSection);
         if (invalid) { invalid.focus(); return; }
       }
+      if (!getValue(businessForm, 'businessDistrict')) {
+        setMessage('step4', 'कृपया उपलब्ध जनपदों में से एक जनपद चुनें।', true);
+        return;
+      }
+      if (!getValue(businessForm, 'businessBlock')) {
+        setMessage('step4', 'कृपया जनपद के लिए विकासखण्ड चुनें।', true);
+        return;
+      }
       if (!previewConfirmedRef.current) {
         setPreviewConfirmed(false);
         setIsPreviewOpen(true);
@@ -611,6 +725,10 @@ export default function UserDashboardPage() {
       }
     };
 
+    mainForm?.addEventListener('input', wordLimitHandler);
+    mainForm?.addEventListener('change', wordLimitHandler);
+    businessForm?.addEventListener('input', wordLimitHandler);
+    businessForm?.addEventListener('change', wordLimitHandler);
     mainForm?.addEventListener('input', step1Handler);
     mainForm?.addEventListener('change', step1Handler);
     businessForm?.addEventListener('input', step4Handler);
@@ -619,6 +737,8 @@ export default function UserDashboardPage() {
     businessForm?.addEventListener('submit', submitBusiness);
 
     const loadApplication = async () => {
+      const businessDistrictField = fieldFor(businessForm, 'businessDistrict');
+      if (businessDistrictField) businessDistrictField.disabled = true;
       try {
         const registrationResponse = await requestApplicationApi('my-registration/', 'GET');
         if (!isMounted) return;
@@ -631,15 +751,16 @@ export default function UserDashboardPage() {
           setRegistrationMessage('कोई पंजीकरण विवरण नहीं मिला।');
           return;
         }
-        const district = typeof registration.district === 'string'
-          ? DISTRICT_LABELS[registration.district.trim().toLowerCase()] || registration.district
+        const district = typeof registration.district === 'string' ? registration.district : '';
+        const districtLabel = district
+          ? DISTRICT_LABELS[district.trim().toLowerCase()] || district
           : '';
         const masked = typeof registration.adhar_no === 'string' && /^\d{12}$/.test(registration.adhar_no.trim())
           ? `XXXXXXXX${registration.adhar_no.trim().slice(-4)}` : registration.adhar_no || '';
         setFieldValue(mainForm, 'fullName', registration.mahila_name || '');
         setFieldValue(mainForm, 'mobile', registration.mobile || '');
         setFieldValue(mainForm, 'email', registration.email || '');
-        setFieldValue(mainForm, 'district', district);
+        setFieldValue(mainForm, 'district', districtLabel);
         if (registration.adhar_no && /^\d{12}$/.test(registration.adhar_no.trim())) setFieldValue(mainForm, 'aadhaar', registration.adhar_no.trim());
         else setMaskedAadhaar(masked);
         setFieldValue(businessForm, 'businessApplicantName', registration.mahila_name || '');
@@ -658,13 +779,7 @@ export default function UserDashboardPage() {
               : (result.reason?.message || `${step.toUpperCase()} विवरण लोड नहीं हो सके।`), true);
           }
         });
-        const applicantDistrict = getValue(mainForm, 'district');
-        if (applicantDistrict) {
-          setValue(businessForm, 'businessDistrict', applicantDistrict);
-          const businessDistrictField = fieldFor(businessForm, 'businessDistrict');
-          if (businessDistrictField) businessDistrictField.disabled = true;
-          savedValuesRef.current.step4.businessDistrict = applicantDistrict;
-        }
+        await loadBusinessDistricts(district, savedValuesRef.current.step4.businessBlock);
         refreshConditionalFields();
         showStep(getResumeStep());
         if (isStepComplete(3)) lockApplicationSteps();
@@ -688,6 +803,10 @@ export default function UserDashboardPage() {
       Object.values(timersRef.current).forEach((timer) => window.clearTimeout(timer));
       mainForm?.removeEventListener('input', step1Handler);
       mainForm?.removeEventListener('change', step1Handler);
+      mainForm?.removeEventListener('input', wordLimitHandler);
+      mainForm?.removeEventListener('change', wordLimitHandler);
+      businessForm?.removeEventListener('input', wordLimitHandler);
+      businessForm?.removeEventListener('change', wordLimitHandler);
       businessForm?.removeEventListener('input', step4Handler);
       businessForm?.removeEventListener('change', step4Handler);
       mainForm?.removeEventListener('submit', submitMain);
@@ -698,7 +817,10 @@ export default function UserDashboardPage() {
 
   const setFieldValue = (form, name, value) => {
     const field = form?.elements.namedItem(name);
-    if (field && value !== null && value !== undefined && !(field instanceof RadioNodeList)) field.value = String(value);
+    if (field && value !== null && value !== undefined && !(field instanceof RadioNodeList)) {
+      field.value = String(value);
+      setWordLimitValidity(field);
+    }
   };
 
   const buildPreviewSections = () => {
@@ -773,7 +895,10 @@ export default function UserDashboardPage() {
         </div>
         {isFinalSubmitted && (
           <div className="application-finalized-message" role="status">
-            आवेदन अंतिम रूप से जमा हो गया है। सभी चरण अब लॉक हैं।
+            <p>आपका आवेदन अंतिम रूप से जमा हो गया है।</p>
+            <button type="button" className="registration-submit" onClick={() => setIsPreviewOpen(true)}>
+              आवेदन का पूर्वावलोकन देखें
+            </button>
           </div>
         )}
         <form className="application-card registration-form" id="application-form" noValidate ref={applicationFormRef}>
@@ -783,10 +908,6 @@ export default function UserDashboardPage() {
               <h2>आवेदक का विवरण</h2>
             </div>
             <span className="required-note"><b aria-hidden="true">*</b> अनिवार्य जानकारी</span>
-          </div>
-          <div className="form-notice">
-            <i className="fa-solid fa-circle-info" aria-hidden="true"></i>
-            <p>कृपया जानकारी अपने प्रमाण-पत्रों के अनुसार भरें। <b>इस प्रारूप से आवेदन जमा नहीं होता।</b></p>
           </div>
           <section className="form-step is-visible" data-form-step="0" aria-labelledby="step-title-1">
             <div className="form-step-heading">
@@ -844,7 +965,6 @@ export default function UserDashboardPage() {
             </div>
             <div className="fields-grid fields-grid-short signature-fields"> <label className="field"><span>आवेदक का नाम <b>*</b></span><input name="declarantName" type="text" required placeholder="पूरा नाम" /></label> <label className="field"><span>महिला आवेदक के हस्ताक्षर <b>*</b></span><input name="signatureName" type="text" required placeholder="आवेदक के हस्ताक्षर" /></label> </div>
           </section>
-          <div className="registration-form-actions"> <button className="registration-reset" type="reset"><i className="fa-solid fa-rotate-left" aria-hidden="true"></i> रीसेट करें</button> <button className="registration-submit" type="submit" data-submit-application=""><i className="fa-solid fa-paper-plane" aria-hidden="true"></i> आवेदन जमा करें</button> </div>
           <div className="submission-message" data-submission-message="" role="status" hidden></div>
         </form>
         <form className="application-card registration-form business-details-form" id="business-details-form" noValidate ref={businessFormRef} hidden>
@@ -852,16 +972,29 @@ export default function UserDashboardPage() {
             <p className="section-kicker">मुख्यमंत्री एकल महिला स्वरोजगार योजना</p>
             <h2>पात्र महिला लाभार्थी के व्यवसाय विवरण सम्बन्धी प्रपत्र</h2>
           </div>
-          <div className="form-notice">
-            <i className="fa-solid fa-circle-info" aria-hidden="true"></i>
-            <p>यह मुख्य आवेदन प्रारूप से अलग प्रपत्र है। पहले आवेदन और आवश्यक दस्तावेज जमा करने के बाद इसे भरें।</p>
-          </div>
           <section className="business-details-section" aria-labelledby="business-details-title">
             <h3 id="business-details-title" className="visually-hidden">पात्र महिला लाभार्थी के व्यवसाय विवरण सम्बन्धी प्रपत्र</h3><p className="form-hint" role={stepMessages.step4?.error ? 'alert' : 'status'}>{stepMessages.step4?.message || 'व्यवसाय विवरण स्वतः सहेजा जाएगा।'}</p>
             <div className="fields-grid"> <label className="field"><span>महिला आवेदक का नाम</span><input name="businessApplicantName" type="text" readOnly data-applicant-name="" /></label> <label className="field"><span>व्यवसाय का नाम <b>*</b></span><input name="businessName" type="text" required /></label> </div>
             <fieldset className="choice-fieldset">
               <legend>व्यवसाय / रोजगार स्थल का पूर्ण पता <b>*</b></legend>
-              <div className="fields-grid business-address-grid"> <label className="field"><span>जनपद (चरण 1 से स्वतः) <b>*</b></span><select name="businessDistrict" required><option value="">जनपद चुनें</option><option>अल्मोड़ा</option><option>बागेश्वर</option><option>चमोली</option><option>चम्पावत</option><option>देहरादून</option><option>हरिद्वार</option><option>नैनीताल</option><option>पौड़ी गढ़वाल</option><option>पिथौरागढ़</option><option>रुद्रप्रयाग</option><option>टिहरी गढ़वाल</option><option>ऊधम सिंह नगर</option><option>उत्तरकाशी</option></select></label> <label className="field"><span>विकासखण्ड / तहसील <b>*</b></span><input name="businessBlock" type="text" required /></label> <label className="field"><span>ग्राम / मोहल्ला / तोक <b>*</b></span><input name="businessLocality" type="text" required /></label> </div>
+              <div className="fields-grid business-address-grid">
+                <label className="field">
+                  <span>जनपद <b>*</b></span>
+                  <select name="businessDistrict" required disabled>
+                    <option value="">जनपद लोड हो रहे हैं…</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>विकासखण्ड / तहसील <b>*</b></span>
+                  <select name="businessBlock" required disabled>
+                    <option value="">पहले जनपद चुनें</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>ग्राम / मोहल्ला / तोक <b>*</b></span>
+                  <input name="businessLocality" type="text" required />
+                </label>
+              </div>
             </fieldset>
             <fieldset className="choice-fieldset">
               <legend>दुकान / कार्यस्थल का विवरण <b>*</b></legend>
@@ -931,11 +1064,11 @@ export default function UserDashboardPage() {
               <p className="form-hint">सामग्री का कुल योग, ऊपर दर्ज की गई प्रस्तावित कुल लागत से मिलाएँ।</p>
             </div>
           </section>
-          <div className="registration-form-actions"> <button className="registration-reset" type="reset"><i className="fa-solid fa-rotate-left" aria-hidden="true"></i> रीसेट करें</button> <button className="registration-submit" type="submit"><i className="fa-solid fa-paper-plane" aria-hidden="true"></i> व्यवसाय विवरण जमा करें</button> </div>
+          <div className="registration-form-actions"><button className="registration-submit" type="submit"><i className="fa-solid fa-paper-plane" aria-hidden="true"></i> आवेदन जमा करें</button></div>
           <div className="submission-message" data-business-submission-message="" role="status" hidden></div>
         </form>
       </div>
-      <aside className="application-sidebar registration-sidebar" id="form-help">
+      <aside className="application-sidebar registration-sidebar" id="form-help" hidden={isFinalSubmitted}>
 
         <div className="sidebar-card sidebar-card-tint">
           <p className="section-kicker">योजना की मुख्य जानकारी</p>
@@ -956,7 +1089,7 @@ export default function UserDashboardPage() {
               <div>
                 <p className="section-kicker">अंतिम आवेदन</p>
                 <h2 id="application-preview-title">आवेदन का पूर्वावलोकन</h2>
-                <p>अंतिम जमा करने से पहले सभी विवरण जाँच लें।</p>
+                <p>{isFinalSubmitted ? 'आपके आवेदन में दर्ज सभी विवरण।' : 'अंतिम जमा करने से पहले सभी विवरण जाँच लें।'}</p>
               </div>
               <button
                 type="button"
@@ -988,36 +1121,40 @@ export default function UserDashboardPage() {
                 </section>
               ))}
             </div>
-            <label className="application-preview-confirm">
-              <input
-                type="checkbox"
-                checked={previewConfirmed}
-                onChange={(event) => {
-                  setPreviewConfirmed(event.target.checked);
-                  previewConfirmedRef.current = event.target.checked;
-                }}
-              />
-              <span>मैंने सभी विवरण जाँच लिए हैं और अंतिम आवेदन जमा करने की पुष्टि करती/करता हूँ।</span>
-            </label>
-            <div className="application-preview-actions">
-              <button
-                type="button"
-                className="registration-reset"
-                onClick={() => {
-                  previewConfirmedRef.current = false;
-                  setPreviewConfirmed(false);
-                  setIsPreviewOpen(false);
-                }}
-              >वापस जाएँ</button>
-              <button
-                type="button"
-                className="registration-submit"
-                disabled={!previewConfirmed}
-                onClick={() => {
-                  if (previewConfirmedRef.current) businessFormRef.current?.requestSubmit();
-                }}
-              >अंतिम आवेदन जमा करें</button>
-            </div>
+            {!isFinalSubmitted && (
+              <>
+                <label className="application-preview-confirm">
+                  <input
+                    type="checkbox"
+                    checked={previewConfirmed}
+                    onChange={(event) => {
+                      setPreviewConfirmed(event.target.checked);
+                      previewConfirmedRef.current = event.target.checked;
+                    }}
+                  />
+                  <span>मैंने सभी विवरण जाँच लिए हैं और अंतिम आवेदन जमा करने की पुष्टि करती/करता हूँ।</span>
+                </label>
+                <div className="application-preview-actions">
+                  <button
+                    type="button"
+                    className="registration-reset"
+                    onClick={() => {
+                      previewConfirmedRef.current = false;
+                      setPreviewConfirmed(false);
+                      setIsPreviewOpen(false);
+                    }}
+                  >वापस जाएँ</button>
+                  <button
+                    type="button"
+                    className="registration-submit"
+                    disabled={!previewConfirmed}
+                    onClick={() => {
+                      if (previewConfirmedRef.current) businessFormRef.current?.requestSubmit();
+                    }}
+                  >अंतिम आवेदन जमा करें</button>
+                </div>
+              </>
+            )}
           </section>
         </div>
       )}

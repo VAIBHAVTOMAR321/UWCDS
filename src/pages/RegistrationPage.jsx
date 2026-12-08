@@ -14,6 +14,44 @@ const API_URL = `${API_BASE_URL}register/`;
 // Fixed scheme name
 const SCHEME_NAME = "मुख्यमंत्री एकल महिला स्वरोजगार योजना";
 
+const calculateAge = (dateOfBirth, today = new Date()) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) return null;
+  const [year, month, day] = dateOfBirth.split("-").map(Number);
+  const birthDate = new Date(year, month - 1, day);
+  const currentDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (
+    birthDate.getFullYear() !== year ||
+    birthDate.getMonth() !== month - 1 ||
+    birthDate.getDate() !== day ||
+    birthDate > currentDate
+  ) return null;
+
+  const addMonths = (date, amount) => {
+    const target = new Date(date.getFullYear(), date.getMonth() + amount, 1);
+    const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    return new Date(target.getFullYear(), target.getMonth(), Math.min(date.getDate(), lastDay));
+  };
+  const toUtcDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+
+  let years = currentDate.getFullYear() - birthDate.getFullYear();
+  let yearAnchor = addMonths(birthDate, years * 12);
+  if (yearAnchor > currentDate) {
+    years -= 1;
+    yearAnchor = addMonths(birthDate, years * 12);
+  }
+
+  let months = (currentDate.getFullYear() - yearAnchor.getFullYear()) * 12
+    + currentDate.getMonth() - yearAnchor.getMonth();
+  let monthAnchor = addMonths(yearAnchor, months);
+  if (monthAnchor > currentDate) {
+    months -= 1;
+    monthAnchor = addMonths(yearAnchor, months);
+  }
+
+  const days = Math.round((toUtcDay(currentDate) - toUtcDay(monthAnchor)) / 86400000);
+  return { years, months, days };
+};
+
 // Districts API
 const DISTRICTS_URL = `${API_BASE_URL}districts/list/`;
 // Districts loaded from API
@@ -71,6 +109,7 @@ const RegistrationPage = () => {
     adhar_no: "",
     district: "",
   });
+  const [dateOfBirth, setDateOfBirth] = useState("");
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -85,6 +124,10 @@ const RegistrationPage = () => {
 
   const [step, setStep] = useState("details"); // 'details' | 'otp' | 'password' | 'done'
   const [otpModalOpen, setOtpModalOpen] = useState(false);
+  const applicantAge = calculateAge(dateOfBirth);
+  const isApplicantAgeEligible = Boolean(
+    applicantAge && applicantAge.years >= 21 && applicantAge.years <= 50
+  );
 
   // Fetch districts from API on mount
   useEffect(() => {
@@ -183,6 +226,14 @@ const RegistrationPage = () => {
       newErrors.adhar_no = "Enter a valid 12-digit Aadhaar number.";
     }
 
+    if (!dateOfBirth) {
+      newErrors.date_of_birth = "Please enter your date of birth.";
+    } else if (!applicantAge) {
+      newErrors.date_of_birth = "Please enter a valid date of birth.";
+    } else if (!isApplicantAgeEligible) {
+      newErrors.date_of_birth = "Applicant age must be between 21 and 50 years.";
+    }
+
     if (!formData.district) {
       newErrors.district = "Please select your district.";
     }
@@ -197,6 +248,7 @@ const RegistrationPage = () => {
     /^[6-9]\d{9}$/.test(formData.mobile) &&
     (!formData.email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) &&
     /^\d{12}$/.test(formData.adhar_no) &&
+    isApplicantAgeEligible &&
     formData.district
   );
 
@@ -249,6 +301,12 @@ const RegistrationPage = () => {
 
     setMessage("");
     setMessageType("");
+
+    if (!validatePersonalInfo()) {
+      setMessage("Please correct the personal information.");
+      setMessageType("error");
+      return;
+    }
 
     if (!validatePassword()) {
       setMessage("Please correct the errors in the form.");
@@ -357,6 +415,7 @@ const RegistrationPage = () => {
         adhar_no: "",
         district: "",
       });
+      setDateOfBirth("");
       setPassword("");
       setConfirmPassword("");
       setErrors({});
@@ -542,6 +601,42 @@ const RegistrationPage = () => {
                         {errors.adhar_no}
                       </small>
                     )}
+                  </div>
+
+                  {/* Date of Birth */}
+                  <div className="field">
+                    <label htmlFor="date_of_birth">
+                      Date of Birth <span>*</span>
+                    </label>
+
+                    <input
+                      type="date"
+                      id="date_of_birth"
+                      name="date_of_birth"
+                      value={dateOfBirth}
+                      onChange={(event) => {
+                        setDateOfBirth(event.target.value);
+                        setErrors((previous) => ({ ...previous, date_of_birth: "" }));
+                        setMessage("");
+                        setMessageType("");
+                      }}
+                      disabled={loading}
+                    />
+
+                    {dateOfBirth && applicantAge ? (
+                      <small className={isApplicantAgeEligible ? "field-success" : "field-error"}>
+                        Age: {applicantAge.years} years, {applicantAge.months} months, {applicantAge.days} days.
+                        {isApplicantAgeEligible
+                          ? " Eligible for registration."
+                          : " Applicant age must be between 21 and 50 years."}
+                      </small>
+                    ) : dateOfBirth ? (
+                      <small className="field-error">
+                        Please enter a valid date of birth that is not in the future.
+                      </small>
+                    ) : errors.date_of_birth ? (
+                      <small className="field-error">{errors.date_of_birth}</small>
+                    ) : null}
                   </div>
 
                   {/* District */}
