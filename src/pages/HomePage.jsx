@@ -298,7 +298,7 @@ export default function HomePage() {
   </section>
 </main> <footer className="reference-footer" id="sampark">
   <div className="reference-container reference-footer-inner">
-    <a className="reference-footer-brand" href="/"> <img src={imageUrl('p4.jpg')} alt="" /> <span><strong>UWCDS</strong><br />Uttarakhand Women & Child Development Society</span> </a>
+    <a className="reference-footer-brand" href="/"> <img src={imageUrl('p4.jpeg')} alt="" /> <span><strong>UWCDS</strong><br />Uttarakhand Women & Child Development Society</span> </a>
     <div className="reference-footer-links"><strong>महत्वपूर्ण लिंक</strong><a href="/">मुखपृष्ठ</a><a href="#yojana">हमारी योजनाएँ</a><a href="/about-uwcds">About UWCDS</a></div>
     <div className="reference-footer-links"><strong>सहायता</strong><a href="/mukhyamantri-ekal-mahila-swarojgar-yojana#patrata">पात्रता</a><a href="/mukhyamantri-ekal-mahila-swarojgar-yojana#dastavez">आवश्यक दस्तावेज</a><a href="/registration">नया पंजीकरण</a></div>
     <p className="reference-footer-motto">सशक्त नारी – समृद्ध उत्तराखंड</p>
