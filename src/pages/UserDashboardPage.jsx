@@ -53,6 +53,14 @@ const STEP_FIELDS = {
 const toApiFieldName = (name) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 const yesNoToBoolean = (value) => value === 'हाँ' || value === 'Yes' || value === true;
 const booleanToYesNo = (value) => value === true ? 'हाँ' : value === false ? 'नहीं' : '';
+const normalizeStatus = (status) => typeof status === 'string'
+  ? status.trim().toLowerCase().replace(/[\s_-]+/g, '')
+  : status;
+const isStepSubmitted = (step, status) => {
+  const normalized = normalizeStatus(status);
+  if (step === 'step4') return normalized === 'complete' || normalized === 'completed';
+  return status === true || [step, 'submitted', 'complete', 'completed'].includes(normalized);
+};
 
 const DISTRICT_LABELS = {
   almora: 'अल्मोड़ा',
@@ -87,6 +95,7 @@ export default function UserDashboardPage() {
   const previewConfirmedRef = useRef(false);
   const finalSubmittedRef = useRef(false);
   const savedValuesRef = useRef({ step1: {}, step2: {}, step3: {}, step4: {} });
+  const stepCompletionRef = useRef({ step1: false, step2: false, step3: false, step4: false });
   const timersRef = useRef({});
   const savingRef = useRef({});
   const [stepMessages, setStepMessages] = useState({});
@@ -255,6 +264,10 @@ export default function UserDashboardPage() {
       if (record[name] !== undefined) return record[name];
       return record[toApiFieldName(name)];
     };
+    const updateStepCompletion = (step, record) => {
+      if (!record || !Object.prototype.hasOwnProperty.call(record, 'status')) return;
+      stepCompletionRef.current[step] = isStepSubmitted(step, record.status);
+    };
     const showExistingFile = (form, name, url) => {
       if (!url) return;
       const input = fieldFor(form, name);
@@ -278,6 +291,7 @@ export default function UserDashboardPage() {
       const response = await requestApplicationApi(endpoint, 'GET');
       if (!isMounted) return;
       const record = loadRecord(step, response);
+      updateStepCompletion(step, record);
       const form = forms[step];
       STEP_FIELDS[step].forEach((name) => {
         if (step === 'step3' && ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof'].includes(name)) {
@@ -393,6 +407,8 @@ export default function UserDashboardPage() {
           ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof']
             .forEach((name) => showExistingFile(form, name, getRecordValue(record, name)));
         }
+        updateStepCompletion(step, loadRecord(step, response));
+        updateProcessLinks();
         Object.entries(changed).forEach(([name, value]) => updateSavedValue(step, name, value));
         setMessage(step, uploadingDocuments
           ? 'दस्तावेज सफलतापूर्वक अपलोड हुए।'
@@ -430,11 +446,8 @@ export default function UserDashboardPage() {
     };
 
     const isStepComplete = (index) => {
-      const section = index === 3 ? businessSection : sections[index];
-      if (!section) return false;
-      const requiredFields = Array.from(section.querySelectorAll('input[required], select[required], textarea[required]'))
-        .filter((field) => !field.disabled);
-      return requiredFields.length > 0 && requiredFields.every((field) => field.checkValidity());
+      const step = ['step1', 'step2', 'step3', 'step4'][index];
+      return step ? stepCompletionRef.current[step] : false;
     };
     const updateProcessLinks = () => {
       document.querySelectorAll('.registration-process-top a').forEach((link, index) => {
@@ -442,7 +455,8 @@ export default function UserDashboardPage() {
       });
     };
     const getResumeStep = () => {
-      const firstIncompleteStep = sections.findIndex((_, index) => !isStepComplete(index));
+      const firstIncompleteStep = ['step1', 'step2', 'step3', 'step4']
+        .findIndex((step) => !stepCompletionRef.current[step]);
       return firstIncompleteStep === -1 ? 3 : firstIncompleteStep;
     };
     const showStepSuccessAlert = (step) => {
@@ -593,7 +607,7 @@ export default function UserDashboardPage() {
       setPreviewConfirmed(false);
       if (await saveStep('step4', true)) {
         showStepSuccessAlert('step4');
-        lockApplicationSteps();
+        if (stepCompletionRef.current.step4) lockApplicationSteps();
       }
     };
 
