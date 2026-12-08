@@ -4,6 +4,7 @@ import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import UserHeader from '../components/UserHeader.jsx';
 import UserLeftNav from '../components/UserLeftNav.jsx';
 import { API_BASE_URL } from '../services/apiConfig.js';
+import './UserDashboardPage.css';
 
 const getCsrfToken = () => {
   const cookie = document.cookie.split('; ').find((item) => item.startsWith('csrftoken='));

@@ -33,7 +33,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="registration-page">
+    <div className="">
        <ContactAccessibilityBar /> <SiteHeader /> <main id="main-content">
   <section className="login-section">
     <div className="registration-container">
