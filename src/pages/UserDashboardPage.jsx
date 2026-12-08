@@ -35,7 +35,7 @@ async function requestApplicationApi(endpoint, method = 'GET', body = null, allo
   }
 
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
+  if (!response.ok || data.success === false) {
     const error = new Error(data.message || data.detail || data.error || `${endpoint} request failed (${response.status}).`);
     error.status = response.status;
     throw error;
@@ -78,8 +78,13 @@ export default function UserDashboardPage() {
   const [maskedAadhaar, setMaskedAadhaar] = useState('');
   const [step1SaveMessage, setStep1SaveMessage] = useState('');
   const [step1SaveError, setStep1SaveError] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewConfirmed, setPreviewConfirmed] = useState(false);
+  const [isFinalSubmitted, setIsFinalSubmitted] = useState(false);
 
   const businessFormRef = useRef(null);
+  const previewConfirmedRef = useRef(false);
+  const finalSubmittedRef = useRef(false);
   const savedValuesRef = useRef({ step1: {}, step2: {}, step3: {}, step4: {} });
   const timersRef = useRef({});
   const savingRef = useRef({});
@@ -99,6 +104,65 @@ export default function UserDashboardPage() {
         setStepMessages((previous) => ({ ...previous, [step]: { message, error } }));
         if (step === 'step1') { setStep1SaveMessage(message); setStep1SaveError(error); }
       }
+    };
+    const validationKey = (field) => field.type === 'radio'
+      ? `radio-${field.name}`
+      : `field-${field.name || field.id}`;
+    const relatedControls = (container, field) => field.type === 'radio'
+      ? Array.from(container.querySelectorAll('input[type="radio"]')).filter((control) => control.name === field.name)
+      : [field];
+    const clearRequiredError = (container, field) => {
+      const key = validationKey(field);
+      const error = Array.from(container.querySelectorAll('[data-required-error-for]'))
+        .find((element) => element.dataset.requiredErrorFor === key);
+      if (!error) return;
+      relatedControls(container, field).forEach((control) => {
+        control.setAttribute('aria-invalid', 'false');
+        const descriptions = (control.getAttribute('aria-describedby') || '')
+          .split(/\s+/)
+          .filter((id) => id && id !== error.id);
+        if (descriptions.length) control.setAttribute('aria-describedby', descriptions.join(' '));
+        else control.removeAttribute('aria-describedby');
+      });
+      error.remove();
+    };
+    const validateRequiredFields = (container) => {
+      const requiredFields = Array.from(container.querySelectorAll('input[required], select[required], textarea[required]'))
+        .filter((field) => !field.disabled && field.offsetParent !== null);
+      let firstInvalid = null;
+      requiredFields.forEach((field) => {
+        if (field.checkValidity()) {
+          clearRequiredError(container, field);
+          return;
+        }
+
+        if (!firstInvalid) firstInvalid = field;
+        const key = validationKey(field);
+        const controls = relatedControls(container, field);
+        const errorTarget = field.closest('.field') || field.closest('.choice-fieldset') || field.parentElement;
+        const formId = container.closest('form')?.id || 'application-form';
+        const errorId = `${formId}-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}-error`;
+        let error = Array.from(container.querySelectorAll('[data-required-error-for]'))
+          .find((element) => element.dataset.requiredErrorFor === key);
+        if (!error) {
+          error = document.createElement('small');
+          error.className = 'field-error';
+          error.id = errorId;
+          error.dataset.requiredErrorFor = key;
+          error.setAttribute('role', 'alert');
+          errorTarget?.appendChild(error);
+        }
+        error.textContent = field.validity.valueMissing
+          ? 'This field is required.'
+          : field.validationMessage;
+        controls.forEach((control) => {
+          control.setAttribute('aria-invalid', 'true');
+          const descriptions = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+          if (!descriptions.includes(errorId)) descriptions.push(errorId);
+          control.setAttribute('aria-describedby', descriptions.join(' '));
+        });
+      });
+      return firstInvalid;
     };
     const fieldFor = (form, name) => form?.elements.namedItem(name);
     const getValue = (form, name) => {
@@ -163,7 +227,7 @@ export default function UserDashboardPage() {
       return normalizePayloadValue(step, name, value);
     };
     const updateSavedValue = (step, name, value) => {
-      if (value instanceof File) {
+      if (step === 'step3' && fieldFor(forms[step], name)?.type === 'file') {
         savedValuesRef.current[step][name] = value.name;
       } else {
         savedValuesRef.current[step][name] = value;
@@ -175,8 +239,38 @@ export default function UserDashboardPage() {
     };
 
     const loadRecord = (step, response) => {
-      const records = Array.isArray(response?.data) ? response.data : [];
-      return records.find((record) => String(record.registrationId ?? record.registration_id) === String(registrationIdRef.current)) || records[0] || {};
+      const payload = response?.data ?? response?.results ?? response;
+      const stepPayload = payload?.[step] ?? payload;
+      const records = Array.isArray(stepPayload)
+        ? stepPayload
+        : Array.isArray(stepPayload?.results)
+          ? stepPayload.results
+          : [];
+      return records.find((record) => String(record.registrationId ?? record.registration_id) === String(registrationIdRef.current))
+        || records[0]
+        || (stepPayload && typeof stepPayload === 'object' && !Array.isArray(stepPayload) ? stepPayload : {});
+    };
+    const getRecordValue = (record, name) => {
+      if (record[name] !== undefined) return record[name];
+      const snakeCaseName = name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+      return record[snakeCaseName];
+    };
+    const showExistingFile = (form, name, url) => {
+      if (!url) return;
+      const input = fieldFor(form, name);
+      if (!input) return;
+      input.required = false;
+      input.dataset.existingUploaded = 'true';
+      let link = input.parentElement?.querySelector(`[data-existing-file="${name}"]`);
+      if (!link) {
+        link = document.createElement('a');
+        link.dataset.existingFile = name;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'पहले से अपलोड दस्तावेज देखें';
+        input.parentElement?.appendChild(link);
+      }
+      link.href = url;
     };
 
     const loadStep = async (step) => {
@@ -187,28 +281,15 @@ export default function UserDashboardPage() {
       const form = forms[step];
       STEP_FIELDS[step].forEach((name) => {
         if (step === 'step3' && ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof'].includes(name)) {
-          const url = record[name];
+          const url = getRecordValue(record, name);
           if (url) {
-            const input = fieldFor(form, name);
-            if (input) {
-              input.required = false;
-              input.dataset.existingUploaded = 'true';
-              let link = input.parentElement?.querySelector(`[data-existing-file="${name}"]`);
-              if (!link) {
-                link = document.createElement('a');
-                link.dataset.existingFile = name;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-                link.textContent = 'पहले से अपलोड दस्तावेज देखें';
-                input.parentElement?.appendChild(link);
-              }
-              link.href = url;
-            }
+            showExistingFile(form, name, url);
             savedValuesRef.current[step][name] = '';
             return;
           }
         }
-        let value = record[name];
+        let value = getRecordValue(record, name);
+        if (name === 'birthDate' && typeof value === 'string') value = value.slice(0, 10);
         if (step === 'step2' && ['otherDepartmentFunds', 'notarizedDeclaration', 'noDoubleBenefitDeclaration', 'experience'].includes(name)) value = booleanToYesNo(value);
         setValue(form, name, value ?? '');
         savedValuesRef.current[step][name] = normalizePayloadValue(step, name, value ?? '');
@@ -222,7 +303,11 @@ export default function UserDashboardPage() {
     };
 
     const saveStep = async (step, force = false) => {
-      if (!isMounted || savingRef.current[step]) return;
+      if (!isMounted) return false;
+      while (savingRef.current[step] && isMounted) {
+        await new Promise((resolve) => window.setTimeout(resolve, 25));
+      }
+      if (!isMounted) return false;
       if (!registrationIdRef.current) {
         setMessage(step, 'पंजीकरण विवरण लोड होने तक प्रतीक्षा करें।', true);
         return false;
@@ -240,9 +325,9 @@ export default function UserDashboardPage() {
       STEP_FIELDS[step].forEach((name) => {
         const field = fieldFor(form, name);
         if (!field) return;
-        const raw = getValue(form, name);
         if (step === 'step3' && field.type === 'file') {
-          if (raw instanceof File && raw.name !== savedValuesRef.current[step][name]) changed[name] = raw;
+          const file = field.files?.[0];
+          if (file && file.name !== savedValuesRef.current[step][name]) changed[name] = file;
           return;
         }
         const current = getComparable(step, name, form);
@@ -264,22 +349,48 @@ export default function UserDashboardPage() {
       }
 
       savingRef.current[step] = true;
-      setMessage(step, 'बदलाव सहेजे जा रहे हैं…');
+      const uploadingDocuments = step === 'step3'
+        && Object.keys(changed).some((name) => fieldFor(form, name)?.type === 'file');
+      setMessage(step, uploadingDocuments ? 'दस्तावेज अपलोड किए जा रहे हैं…' : 'बदलाव सहेजे जा रहे हैं…');
       try {
         let body;
         if (step === 'step3') {
           body = new FormData();
           body.append('registration_id', String(registrationIdRef.current));
           Object.entries(changed).forEach(([name, value]) => {
-            if (value instanceof File) body.append(name, value, value.name);
+            if (fieldFor(form, name)?.type === 'file') body.append(name, value, value.name);
             else body.append(name, value === null ? '' : String(value));
           });
         } else {
           body = { registration_id: registrationIdRef.current, ...changed };
         }
-        await requestApplicationApi(`application/${step}/`, 'PUT', body);
+        let response = await requestApplicationApi(`application/${step}/`, 'PUT', body);
+        if (step === 'step3' && uploadingDocuments) {
+          const putRecord = loadRecord(step, response);
+          const uploadedFileNames = Object.keys(changed).filter((name) => fieldFor(form, name)?.type === 'file');
+          const unconfirmedByPut = uploadedFileNames.filter((name) => !getRecordValue(putRecord, name));
+          let getRecord = {};
+          if (unconfirmedByPut.length) {
+            response = await requestApplicationApi('application/step3/', 'GET');
+            getRecord = loadRecord(step, response);
+          }
+          const unconfirmedUploads = uploadedFileNames.filter((name) =>
+            !getRecordValue(putRecord, name) && !getRecordValue(getRecord, name)
+          );
+          if (unconfirmedUploads.length) {
+            throw new Error(`API ने इन दस्तावेज़ों के upload की पुष्टि नहीं की: ${unconfirmedUploads.join(', ')}`);
+          }
+          ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof']
+            .forEach((name) => showExistingFile(form, name, getRecordValue(putRecord, name) || getRecordValue(getRecord, name)));
+        } else if (step === 'step3') {
+          const record = loadRecord(step, response);
+          ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'notarizedProof', 'noDoubleBenefitProof']
+            .forEach((name) => showExistingFile(form, name, getRecordValue(record, name)));
+        }
         Object.entries(changed).forEach(([name, value]) => updateSavedValue(step, name, value));
-        setMessage(step, step === 'step4' ? 'आवेदन सफलतापूर्वक जमा हो गया।' : 'बदलाव सफलतापूर्वक सहेजे गए।');
+        setMessage(step, uploadingDocuments
+          ? 'दस्तावेज सफलतापूर्वक अपलोड हुए।'
+          : step === 'step4' ? 'आवेदन सफलतापूर्वक जमा हो गया।' : 'बदलाव सफलतापूर्वक सहेजे गए।');
         if (step === 'step3') {
           Object.entries(changed).forEach(([name, value]) => {
             if (value instanceof File) {
@@ -312,13 +423,44 @@ export default function UserDashboardPage() {
       timersRef.current[step] = window.setTimeout(() => saveStep(step), step === 'step3' ? 250 : 700);
     };
 
+    const isStepComplete = (index) => {
+      const section = index === 3 ? businessSection : sections[index];
+      if (!section) return false;
+      const requiredFields = Array.from(section.querySelectorAll('input[required], select[required], textarea[required]'))
+        .filter((field) => !field.disabled);
+      return requiredFields.length > 0 && requiredFields.every((field) => field.checkValidity());
+    };
+    const updateProcessLinks = () => {
+      document.querySelectorAll('.registration-process-top a').forEach((link, index) => {
+        link.classList.toggle('is-complete', isStepComplete(index));
+      });
+    };
+    const getResumeStep = () => {
+      const firstIncompleteStep = sections.findIndex((_, index) => !isStepComplete(index));
+      return firstIncompleteStep === -1 ? 3 : firstIncompleteStep;
+    };
+    const showStepSuccessAlert = (step) => {
+      const message = step === 'step3'
+        ? 'दस्तावेज एवं घोषणा सफलतापूर्वक जमा हुए।'
+        : `चरण ${step.slice(-1)} सफलतापूर्वक जमा हुआ।`;
+      window.alert(message);
+    };
     const showStep = (index) => {
+      if (finalSubmittedRef.current) return;
       currentStep = Math.max(0, Math.min(3, index));
       sections.forEach((section, i) => { section.classList.toggle('is-visible', i === currentStep); section.hidden = i !== currentStep; });
       if (businessForm) { businessForm.hidden = currentStep !== 3; businessForm.style.display = currentStep === 3 ? '' : 'none'; }
-      if (mainForm) mainForm.querySelectorAll('[data-submit-application]').forEach((button) => { button.textContent = currentStep === 2 ? 'दस्तावेज सहेजें' : 'आवेदन जमा करें'; });
+      if (mainForm) mainForm.querySelectorAll('[data-submit-application]').forEach((button) => {
+        button.textContent = currentStep === 2 ? 'दस्तावेज सहेजें' : 'आवेदन जमा करें';
+        button.hidden = currentStep === 2;
+      });
       const activeLink = document.querySelectorAll('.registration-process-top a');
-      activeLink.forEach((link, i) => link.classList.toggle('is-active', i === currentStep));
+      activeLink.forEach((link, i) => {
+        link.classList.toggle('is-active', i === currentStep);
+        if (i === currentStep) link.setAttribute('aria-current', 'step');
+        else link.removeAttribute('aria-current');
+      });
+      updateProcessLinks();
       const target = currentStep === 3 ? businessForm : sections[currentStep];
       target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
@@ -338,12 +480,16 @@ export default function UserDashboardPage() {
         next.type = 'button'; next.className = 'registration-submit';
         next.textContent = index === 0 ? 'सहेजें और आगे बढ़ें' : index === 2 ? 'व्यवसाय विवरण पर जाएँ' : 'अगला चरण';
         next.addEventListener('click', async () => {
-          const requiredFields = Array.from(section.querySelectorAll('input[required], select[required], textarea[required]'))
-            .filter((field) => !field.disabled && field.offsetParent !== null);
-          const invalid = requiredFields.find((field) => !field.checkValidity());
-          if (invalid) { invalid.reportValidity(); return; }
-          const saved = await saveStep(index === 0 ? 'step1' : index === 1 ? 'step2' : 'step3');
-          if (saved) showStep(index + 1);
+          section.dataset.validationAttempted = 'true';
+          const invalid = validateRequiredFields(section);
+          if (invalid) { invalid.focus(); return; }
+          const step = index === 0 ? 'step1' : index === 1 ? 'step2' : 'step3';
+          window.clearTimeout(timersRef.current[step]);
+          const saved = await saveStep(step);
+          if (saved) {
+            showStepSuccessAlert(step);
+            showStep(index + 1);
+          }
         });
         controls.appendChild(next);
         section.appendChild(controls);
@@ -359,13 +505,28 @@ export default function UserDashboardPage() {
     const step1Handler = (event) => {
       const name = event.target?.name;
       refreshConditionalFields();
+      const section = event.target?.closest('[data-form-step]');
+      if (section?.dataset.validationAttempted) validateRequiredFields(section);
+      updateProcessLinks();
       if (STEP_FIELDS.step1.includes(name)) scheduleSave('step1');
       if (STEP_FIELDS.step2.includes(name)) scheduleSave('step2');
-      if (STEP_FIELDS.step3.includes(name)) scheduleSave('step3');
+      if (STEP_FIELDS.step3.includes(name)) {
+        const field = fieldFor(mainForm, name);
+        if (field?.type === 'file') {
+          if (event.type === 'change') {
+            window.clearTimeout(timersRef.current.step3);
+            saveStep('step3');
+          }
+        } else {
+          scheduleSave('step3');
+        }
+      }
     };
     const step4Handler = (event) => {
       const name = event.target?.name;
       refreshConditionalFields();
+      if (businessSection?.dataset.validationAttempted) validateRequiredFields(businessSection);
+      updateProcessLinks();
       if (STEP_FIELDS.step4.includes(name)) {
         if (name.startsWith('materialCost')) {
           const total = ['materialCost1', 'materialCost2', 'materialCost3', 'materialCost4', 'otherMaterialCost']
@@ -378,21 +539,56 @@ export default function UserDashboardPage() {
     const processLinks = document.querySelectorAll('.registration-process-top a');
     const linkHandlers = [];
     processLinks.forEach((link, index) => {
-      const handler = (event) => { event.preventDefault(); showStep(index); };
+      const handler = (event) => {
+        event.preventDefault();
+        if (!finalSubmittedRef.current) showStep(index);
+      };
       link.addEventListener('click', handler); linkHandlers.push([link, handler]);
     });
-    const submitMain = (event) => {
-      event.preventDefault();
-      const step = currentStep === 0 ? 'step1' : currentStep === 1 ? 'step2' : 'step3';
-      saveStep(step);
+    const lockApplicationSteps = () => {
+      finalSubmittedRef.current = true;
+      setIsFinalSubmitted(true);
+      processLinks.forEach((link) => {
+        link.classList.add('is-locked');
+        link.setAttribute('aria-disabled', 'true');
+        link.removeAttribute('aria-current');
+        link.tabIndex = -1;
+      });
+      [mainForm, businessForm].forEach((form) => {
+        form?.querySelectorAll('input, select, textarea, button').forEach((field) => { field.disabled = true; });
+      });
     };
-    const submitBusiness = (event) => {
+    const submitMain = async (event) => {
       event.preventDefault();
-      const required = Array.from(businessForm.querySelectorAll('input[required], select[required], textarea[required]'))
-        .filter((field) => !field.disabled && field.offsetParent !== null);
-      const invalid = required.find((field) => !field.checkValidity());
-      if (invalid) { invalid.reportValidity(); return; }
-      saveStep('step4', true);
+      const section = sections[currentStep];
+      if (section) {
+        section.dataset.validationAttempted = 'true';
+        const invalid = validateRequiredFields(section);
+        if (invalid) { invalid.focus(); return; }
+      }
+      const step = currentStep === 0 ? 'step1' : currentStep === 1 ? 'step2' : 'step3';
+      window.clearTimeout(timersRef.current[step]);
+      if (await saveStep(step)) showStepSuccessAlert(step);
+    };
+    const submitBusiness = async (event) => {
+      event.preventDefault();
+      if (businessSection) {
+        businessSection.dataset.validationAttempted = 'true';
+        const invalid = validateRequiredFields(businessSection);
+        if (invalid) { invalid.focus(); return; }
+      }
+      if (!previewConfirmedRef.current) {
+        setPreviewConfirmed(false);
+        setIsPreviewOpen(true);
+        return;
+      }
+      previewConfirmedRef.current = false;
+      setIsPreviewOpen(false);
+      setPreviewConfirmed(false);
+      if (await saveStep('step4', true)) {
+        showStepSuccessAlert('step4');
+        lockApplicationSteps();
+      }
     };
 
     mainForm?.addEventListener('input', step1Handler);
@@ -432,16 +628,30 @@ export default function UserDashboardPage() {
         const endpoints = ['step1', 'step2', 'step3', 'step4'];
         const results = await Promise.allSettled(endpoints.map(loadStep));
         if (!isMounted) return;
+        const failedSteps = [];
         results.forEach((result, index) => {
           if (result.status === 'rejected') {
             const step = endpoints[index];
+            failedSteps.push(step);
             setMessage(step, result.reason?.status === 404
               ? `Backend में ${step.toUpperCase()} API route अभी उपलब्ध नहीं है।`
               : (result.reason?.message || `${step.toUpperCase()} विवरण लोड नहीं हो सके।`), true);
           }
         });
+        const applicantDistrict = getValue(mainForm, 'district');
+        if (applicantDistrict) {
+          setValue(businessForm, 'businessDistrict', applicantDistrict);
+          const businessDistrictField = fieldFor(businessForm, 'businessDistrict');
+          if (businessDistrictField) businessDistrictField.disabled = true;
+          savedValuesRef.current.step4.businessDistrict = applicantDistrict;
+        }
         refreshConditionalFields();
-        setRegistrationMessage('पंजीकरण विवरण सफलतापूर्वक लोड हुआ।');
+        showStep(getResumeStep());
+        if (isStepComplete(3)) lockApplicationSteps();
+        setRegistrationError(failedSteps.length > 0);
+        setRegistrationMessage(failedSteps.length
+          ? `${failedSteps.map((step) => step.toUpperCase()).join(', ')} का डेटा लोड नहीं हो सका।`
+          : 'पंजीकरण विवरण सफलतापूर्वक लोड हुआ।');
       } catch (error) {
         console.error(error);
         if (!isMounted) return;
@@ -471,6 +681,58 @@ export default function UserDashboardPage() {
     if (field && value !== null && value !== undefined && !(field instanceof RadioNodeList)) field.value = String(value);
   };
 
+  const buildPreviewSections = () => {
+    const mainForm = applicationFormRef.current;
+    const businessForm = businessFormRef.current;
+    const groups = [
+      { title: 'व्यक्तिगत जानकारी', container: mainForm?.querySelector('[data-form-step="0"]') },
+      { title: 'पात्रता, आय, व्यवसाय एवं परियोजना', container: mainForm?.querySelector('[data-form-step="1"]') },
+      { title: 'दस्तावेज एवं घोषणा', container: mainForm?.querySelector('[data-form-step="2"]') },
+      { title: 'व्यवसाय विवरण सम्बन्धी प्रपत्र', container: businessForm?.querySelector('.business-details-section') },
+    ];
+
+    return groups.map(({ title, container }) => {
+      const rows = [];
+      const handledRadioGroups = new Set();
+      const fields = Array.from(container?.querySelectorAll('input[name], select[name], textarea[name]') || []);
+
+      fields.forEach((field) => {
+        if (field.type === 'hidden' || ['button', 'submit', 'reset'].includes(field.type)) return;
+        let value = '';
+        let label = field.getAttribute('aria-label')
+          || field.closest('.field')?.querySelector('span')?.textContent
+          || field.closest('label')?.textContent
+          || field.name.replace(/([A-Z])/g, ' $1');
+
+        if (field.type === 'radio') {
+          if (handledRadioGroups.has(field.name)) return;
+          handledRadioGroups.add(field.name);
+          const selected = fields.find((control) => control.type === 'radio' && control.name === field.name && control.checked);
+          if (!selected) return;
+          label = field.closest('fieldset')?.querySelector('legend')?.textContent || label;
+          value = selected.closest('label')?.querySelector('span')?.textContent || selected.value;
+        } else if (field.type === 'checkbox') {
+          if (!field.checked) return;
+          value = field.closest('label')?.textContent || field.value;
+        } else if (field.type === 'file') {
+          const existingFile = Array.from(field.parentElement?.querySelectorAll('[data-existing-file]') || [])
+            .find((link) => link.dataset.existingFile === field.name);
+          value = field.files?.[0]?.name || (existingFile ? 'पहले से अपलोड है' : '');
+        } else if (field.tagName === 'SELECT') {
+          value = field.selectedOptions[0]?.textContent?.trim() || '';
+        } else {
+          value = String(field.value ?? '').trim();
+        }
+
+        label = String(label).replace(/\s+/g, ' ').replace(/\s*\*\s*/g, ' ').trim();
+        value = String(value).replace(/\s+/g, ' ').trim();
+        if (value) rows.push({ label, value });
+      });
+
+      return { title, rows };
+    });
+  };
+
   return (
     <div className="registration-page user-dashboard-page">
        <ContactAccessibilityBar /> <UserHeader />
@@ -481,12 +743,19 @@ export default function UserDashboardPage() {
     <div className="registration-container application-layout registration-layout">
       <div className="registration-content">
         <div className="registration-process-card registration-process-top">
-          <h2>आवेदन प्रक्रिया</h2>
+          <h2>मुख्यमंत्री एकल महिला स्वरोजगार योजना आवेदन
+
+</h2>
           <a href="#step-title-1"><span><i className="fa-solid fa-user" aria-hidden="true"></i></span><b>व्यक्तिगत<br />जानकारी</b></a>
           <a href="#step-title-2"><span><i className="fa-solid fa-briefcase" aria-hidden="true"></i></span><b>पात्रता, आय,<br />व्यवसाय एवं परियोजना</b></a>
           <a href="#step-title-3"><span><i className="fa-solid fa-file-upload" aria-hidden="true"></i></span><b>दस्तावेज<br />एवं घोषणा</b></a>
           <a href="#business-details-title" data-process-business=""><span><i className="fa-solid fa-store" aria-hidden="true"></i></span><b>व्यवसाय विवरण<br />सम्बन्धी प्रपत्र</b></a>
         </div>
+        {isFinalSubmitted && (
+          <div className="application-finalized-message" role="status">
+            आवेदन अंतिम रूप से जमा हो गया है। सभी चरण अब लॉक हैं।
+          </div>
+        )}
         <form className="application-card registration-form" id="application-form" noValidate ref={applicationFormRef}>
           <div className="form-topline">
             <div>
@@ -572,7 +841,7 @@ export default function UserDashboardPage() {
             <div className="fields-grid"> <label className="field"><span>महिला आवेदक का नाम</span><input name="businessApplicantName" type="text" readOnly data-applicant-name="" /></label> <label className="field"><span>व्यवसाय का नाम <b>*</b></span><input name="businessName" type="text" required /></label> </div>
             <fieldset className="choice-fieldset">
               <legend>व्यवसाय / रोजगार स्थल का पूर्ण पता <b>*</b></legend>
-              <div className="fields-grid business-address-grid"> <label className="field"><span>जनपद <b>*</b></span><select name="businessDistrict" required><option value="">जनपद चुनें</option><option>अल्मोड़ा</option><option>बागेश्वर</option><option>चमोली</option><option>चम्पावत</option><option>देहरादून</option><option>हरिद्वार</option><option>नैनीताल</option><option>पौड़ी गढ़वाल</option><option>पिथौरागढ़</option><option>रुद्रप्रयाग</option><option>टिहरी गढ़वाल</option><option>ऊधम सिंह नगर</option><option>उत्तरकाशी</option></select></label> <label className="field"><span>विकासखण्ड / तहसील <b>*</b></span><input name="businessBlock" type="text" required /></label> <label className="field"><span>ग्राम / मोहल्ला / तोक <b>*</b></span><input name="businessLocality" type="text" required /></label> </div>
+              <div className="fields-grid business-address-grid"> <label className="field"><span>जनपद (चरण 1 से स्वतः) <b>*</b></span><select name="businessDistrict" required><option value="">जनपद चुनें</option><option>अल्मोड़ा</option><option>बागेश्वर</option><option>चमोली</option><option>चम्पावत</option><option>देहरादून</option><option>हरिद्वार</option><option>नैनीताल</option><option>पौड़ी गढ़वाल</option><option>पिथौरागढ़</option><option>रुद्रप्रयाग</option><option>टिहरी गढ़वाल</option><option>ऊधम सिंह नगर</option><option>उत्तरकाशी</option></select></label> <label className="field"><span>विकासखण्ड / तहसील <b>*</b></span><input name="businessBlock" type="text" required /></label> <label className="field"><span>ग्राम / मोहल्ला / तोक <b>*</b></span><input name="businessLocality" type="text" required /></label> </div>
             </fieldset>
             <fieldset className="choice-fieldset">
               <legend>दुकान / कार्यस्थल का विवरण <b>*</b></legend>
@@ -660,6 +929,78 @@ export default function UserDashboardPage() {
 </main>
   </div>
   <SiteFooter />
+      {isPreviewOpen && (
+        <div className="application-preview-backdrop">
+          <section className="application-preview-modal" role="dialog" aria-modal="true" aria-labelledby="application-preview-title">
+            <header className="application-preview-header">
+              <div>
+                <p className="section-kicker">अंतिम आवेदन</p>
+                <h2 id="application-preview-title">आवेदन का पूर्वावलोकन</h2>
+                <p>अंतिम जमा करने से पहले सभी विवरण जाँच लें।</p>
+              </div>
+              <button
+                type="button"
+                className="application-preview-close"
+                aria-label="पूर्वावलोकन बंद करें"
+                onClick={() => {
+                  previewConfirmedRef.current = false;
+                  setPreviewConfirmed(false);
+                  setIsPreviewOpen(false);
+                }}
+              >×</button>
+            </header>
+            <div className="application-preview-sections">
+              {buildPreviewSections().map(({ title, rows }) => (
+                <section className="application-preview-group" key={title}>
+                  <h3>{title}</h3>
+                  {rows.length ? (
+                    <div className="application-preview-table-wrap">
+                      <table className="application-preview-table">
+                        <thead><tr><th>विवरण</th><th>दर्ज जानकारी</th></tr></thead>
+                        <tbody>
+                          {rows.map((row, index) => (
+                            <tr key={`${row.label}-${index}`}><th scope="row">{row.label}</th><td>{row.value}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : <p className="application-preview-empty">इस चरण में कोई विवरण दर्ज नहीं है।</p>}
+                </section>
+              ))}
+            </div>
+            <label className="application-preview-confirm">
+              <input
+                type="checkbox"
+                checked={previewConfirmed}
+                onChange={(event) => {
+                  setPreviewConfirmed(event.target.checked);
+                  previewConfirmedRef.current = event.target.checked;
+                }}
+              />
+              <span>मैंने सभी विवरण जाँच लिए हैं और अंतिम आवेदन जमा करने की पुष्टि करती/करता हूँ।</span>
+            </label>
+            <div className="application-preview-actions">
+              <button
+                type="button"
+                className="registration-reset"
+                onClick={() => {
+                  previewConfirmedRef.current = false;
+                  setPreviewConfirmed(false);
+                  setIsPreviewOpen(false);
+                }}
+              >वापस जाएँ</button>
+              <button
+                type="button"
+                className="registration-submit"
+                disabled={!previewConfirmed}
+                onClick={() => {
+                  if (previewConfirmedRef.current) businessFormRef.current?.requestSubmit();
+                }}
+              >अंतिम आवेदन जमा करें</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

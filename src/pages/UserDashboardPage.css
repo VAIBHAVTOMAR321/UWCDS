@@ -6,3 +6,154 @@
   color: rgb(5, 5, 136);
 
 }
+.registration-process-top h2{
+    font-size: 24px !important;
+    font-weight: 600;
+    color: rgb(5, 5, 136);
+    text-align: justify !important;
+}
+.user-dashboard-page .registration-form .choice-fieldset > .field-error {
+  display: block;
+  margin: 4px 0 0;
+  color: #c62828;
+  font-size: 11px;
+  font-weight: 600;
+}
+.registration-process-top a.is-complete {
+  color: #14532d;
+  border-color: #66bb6a;
+  background: #e8f5e9;
+}
+.registration-process-top a.is-complete > span {
+  background: #2e7d32;
+}
+.registration-process-top a.is-active {
+  color: #20245f;
+  border-color: #2914ad;
+  background: #eceaff;
+  box-shadow: 0 0 0 1px #2914ad;
+}
+.registration-process-top a.is-locked {
+  cursor: not-allowed;
+  opacity: .65;
+  pointer-events: none;
+}
+.application-finalized-message {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid #b9dfc8;
+  border-radius: 8px;
+  color: #17683b;
+  background: #effaf3;
+}
+.application-preview-backdrop {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, .65);
+}
+.application-preview-modal {
+  width: min(920px, 100%);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, .28);
+}
+.application-preview-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.application-preview-header h2,
+.application-preview-group h3 {
+  margin: 0 0 6px;
+  color: #172162;
+}
+.application-preview-header p {
+  margin: 0;
+}
+.application-preview-close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  color: #20245f;
+  background: #eceaff;
+  font-size: 24px;
+  cursor: pointer;
+}
+.application-preview-sections {
+  display: grid;
+  gap: 18px;
+  overflow: auto;
+}
+.application-preview-table-wrap {
+  overflow-x: auto;
+}
+.application-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.application-preview-table th,
+.application-preview-table td {
+  padding: 9px 10px;
+  border: 1px solid #dfe3ef;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.application-preview-table thead {
+  background: #f1f2ff;
+}
+.application-preview-table tbody th {
+  width: 38%;
+  font-weight: 600;
+}
+.application-preview-empty {
+  color: #60677d;
+}
+.application-preview-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f5f6fb;
+}
+.application-preview-confirm input {
+  margin-top: 3px;
+}
+.application-preview-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.application-preview-actions button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+@media (max-width: 600px) {
+  .application-preview-backdrop {
+    padding: 8px;
+  }
+  .application-preview-modal {
+    max-height: 96vh;
+    padding: 15px;
+  }
+  .application-preview-actions {
+    flex-direction: column-reverse;
+  }
+  .application-preview-actions button {
+    width: 100%;
+  }
+}
