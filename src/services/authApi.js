@@ -1,4 +1,4 @@
-const API_BASE_URL = 'https://mahadevaaya.com/cmekalmahilayojana/cmekalmahilayojana_backend/api';
+import { API_BASE_URL } from './apiConfig.js';
 
 class AuthApiError extends Error {
   constructor(message, status) {
@@ -30,7 +30,7 @@ async function request(path, { method = 'GET', body, csrf = false } = {}) {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (csrf) headers['X-CSRFToken'] = getCsrfToken();
 
-  const response = await fetch(`${API_BASE_URL}/${path}/`, {
+  const response = await fetch(`${API_BASE_URL}${path}/`, {
     method,
     credentials: 'include',
     headers,

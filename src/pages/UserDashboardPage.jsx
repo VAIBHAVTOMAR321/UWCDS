@@ -3,8 +3,7 @@ import SiteFooter from '../components/SiteFooter.jsx';
 import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import UserHeader from '../components/UserHeader.jsx';
 import UserLeftNav from '../components/UserLeftNav.jsx';
-
-const API_BASE_URL = 'https://mahadevaaya.com/cmekalmahilayojana/cmekalmahilayojana_backend/api/';
+import { API_BASE_URL } from '../services/apiConfig.js';
 
 const getCsrfToken = () => {
   const cookie = document.cookie.split('; ').find((item) => item.startsWith('csrftoken='));

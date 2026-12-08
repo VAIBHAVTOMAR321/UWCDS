@@ -4,10 +4,10 @@ import React, { useState } from "react";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import ContactAccessibilityBar from "../components/ContactAccessibilityBar";
+import { API_BASE_URL } from "../services/apiConfig.js";
 
 // Django registration API
-const API_URL =
-  "https://mahadevaaya.com/cmekalmahilayojana/cmekalmahilayojana_backend/api/register/";
+const API_URL = `${API_BASE_URL}register/`;
 
 // Fixed scheme name
 const SCHEME_NAME = "मुख्यमंत्री एकल महिला स्वरोजगार योजना";
