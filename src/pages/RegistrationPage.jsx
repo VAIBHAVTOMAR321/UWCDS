@@ -438,7 +438,7 @@ const RegistrationPage = () => {
                     </label>
 
                     <input
-                      type="password"
+                      type="text"
                       id="adhar_no"
                       name="adhar_no"
                       placeholder="Enter 12-digit Aadhaar number"
