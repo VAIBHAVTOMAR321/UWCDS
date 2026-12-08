@@ -69,7 +69,7 @@ export default function IntegratedDevelopmentPage() {
   </div>
 </main> <footer className="reference-footer">
   <div className="reference-container reference-footer-inner">
-    <a className="reference-footer-brand" href="/"><img src={imageUrl('p4.jpeg')} alt="" /><span><strong>UWCDS</strong><br />Uttarakhand Women & Child Development Society</span></a>
+    <a className="reference-footer-brand" href="/"><img src={imageUrl('p4.jpg')} alt="" /><span><strong>UWCDS</strong><br />Uttarakhand Women & Child Development Society</span></a>
     <div className="reference-footer-links"><strong>महत्वपूर्ण लिंक</strong><a href="/">मुखपृष्ठ</a><a href="/#yojana">एकल महिला योजना</a></div>
     <div className="reference-footer-links"><strong>अन्य योजनाएँ</strong><a href="/mukhyamantri-mahila-satat-ajivika-yojana">सतत आजीविका योजना</a><a href="/bal-kalyan-nidhi">बाल कल्याण निधि</a></div>
     <p className="reference-footer-motto">सशक्त नारी – समृद्ध उत्तराखंड</p>

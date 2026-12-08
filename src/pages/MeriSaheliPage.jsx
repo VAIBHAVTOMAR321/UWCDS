@@ -58,7 +58,7 @@ export default function MeriSaheliPage() {
   </div>
 </main> <footer className="reference-footer">
   <div className="reference-container reference-footer-inner">
-    <a className="reference-footer-brand" href="/"><img src={imageUrl('p4.jpeg')} alt="" /><span><strong>UWCDS</strong><br />Uttarakhand Women & Child Development Society</span></a>
+    <a className="reference-footer-brand" href="/"><img src={imageUrl('p4.jpg')} alt="" /><span><strong>UWCDS</strong><br />Uttarakhand Women & Child Development Society</span></a>
     <div className="reference-footer-links"><strong>महत्वपूर्ण लिंक</strong><a href="/">मुखपृष्ठ</a><a href="/#yojana">एकल महिला योजना</a></div>
     <div className="reference-footer-links"><strong>अन्य योजनाएँ</strong><a href="/uttarakhand-mahila-samekit-vikas-yojana">समेकित विकास योजना</a><a href="/mukhyamantri-mahila-satat-ajivika-yojana">सतत आजीविका योजना</a></div>
     <p className="reference-footer-motto">सशक्त नारी – समृद्ध उत्तराखंड</p>

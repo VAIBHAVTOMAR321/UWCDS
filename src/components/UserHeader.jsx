@@ -18,7 +18,7 @@ export default function UserHeader() {
   return (
     <header className="user-dashboard-header">
       <a className="user-dashboard-brand" href="/" aria-label="UWCDS homepage">
-        <img src={imageUrl('p4.jpeg')} alt="" />
+        <img src={imageUrl('p4.jpg')} alt="" />
         <div className="user-dashboard-brand-text">
          
           <span>

@@ -39,7 +39,7 @@ export default function LoginPage() {
     <div className="registration-container">
       <div className="login-card">
         <div className="login-header">
-          <div className="login-logo"><img src={imageUrl('p4.jpeg')} alt="" /></div>
+          <div className="login-logo"><img src={imageUrl('p4.jpg')} alt="" /></div>
           <p className="login-kicker" lang="en">Applicant portal</p>
           <h1>आवेदक लॉगिन</h1>
           <p className="login-subtitle">अपने यूज़रनेम और पासवर्ड से लॉगिन करें।</p>
