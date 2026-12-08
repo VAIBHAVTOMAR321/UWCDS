@@ -50,6 +50,7 @@ const STEP_FIELDS = {
   step4: ['businessName', 'businessDistrict', 'businessBlock', 'businessLocality', 'workplaceType', 'annualRent', 'projectCost', 'supportAmount', 'contribution', 'contributionSource', 'bankLoanDetails', 'linkedBankAccountDetails', 'contributionAccountDetails', 'materialDescription1', 'materialCost1', 'materialDescription2', 'materialCost2', 'materialDescription3', 'materialCost3', 'materialDescription4', 'materialCost4', 'otherMaterial', 'otherMaterialCost'],
 };
 
+const toApiFieldName = (name) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 const yesNoToBoolean = (value) => value === 'हाँ' || value === 'Yes' || value === true;
 const booleanToYesNo = (value) => value === true ? 'हाँ' : value === false ? 'नहीं' : '';
 
@@ -246,14 +247,13 @@ export default function UserDashboardPage() {
         : Array.isArray(stepPayload?.results)
           ? stepPayload.results
           : [];
-      return records.find((record) => String(record.registrationId ?? record.registration_id) === String(registrationIdRef.current))
+      return records.find((record) => String(record.registrationId ?? record.registration_id ?? record.registration) === String(registrationIdRef.current))
         || records[0]
         || (stepPayload && typeof stepPayload === 'object' && !Array.isArray(stepPayload) ? stepPayload : {});
     };
     const getRecordValue = (record, name) => {
       if (record[name] !== undefined) return record[name];
-      const snakeCaseName = name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
-      return record[snakeCaseName];
+      return record[toApiFieldName(name)];
     };
     const showExistingFile = (form, name, url) => {
       if (!url) return;
@@ -357,12 +357,18 @@ export default function UserDashboardPage() {
         if (step === 'step3') {
           body = new FormData();
           body.append('registration_id', String(registrationIdRef.current));
+          body.append('registration', String(registrationIdRef.current));
           Object.entries(changed).forEach(([name, value]) => {
-            if (fieldFor(form, name)?.type === 'file') body.append(name, value, value.name);
-            else body.append(name, value === null ? '' : String(value));
+            const apiName = toApiFieldName(name);
+            if (fieldFor(form, name)?.type === 'file') body.append(apiName, value, value.name);
+            else body.append(apiName, value === null ? '' : String(value));
           });
         } else {
-          body = { registration_id: registrationIdRef.current, ...changed };
+          body = {
+            registration_id: registrationIdRef.current,
+            registration: registrationIdRef.current,
+            ...Object.fromEntries(Object.entries(changed).map(([name, value]) => [toApiFieldName(name), value])),
+          };
         }
         let response = await requestApplicationApi(`application/${step}/`, 'PUT', body);
         if (step === 'step3' && uploadingDocuments) {
