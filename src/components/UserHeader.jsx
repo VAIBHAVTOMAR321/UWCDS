@@ -6,6 +6,7 @@ export default function UserHeader() {
   const { logout } = useAuth();
 
   async function handleLogout() {
+    if (!window.confirm('क्या आप लॉग आउट करना चाहते हैं?')) return;
     try {
       await logout();
       window.location.assign('/login');

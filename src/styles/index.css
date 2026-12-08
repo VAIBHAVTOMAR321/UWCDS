@@ -1569,15 +1569,26 @@ img { max-width: 100%; height: auto; display: block; }
 .user-dashboard-header-right { display: flex; align-items: center; gap: 10px; color: #172654; }
 .user-dashboard-header-right strong { font-size: 12px; }
 .user-dashboard-header-right small { color: #737b96; font-size: 10px; }
-.user-dashboard-avatar {
-    width: 38px;
-    height: 38px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    color: #4b19c7;
-    background: #f0ebff;
+.user-dashboard-logout {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid #e3e7f2;
+    border-radius: 10px;
+    background: #fff;
+    color: #172654;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
+.user-dashboard-logout:hover {
+    background: #f0ebff;
+    color: #4b19c7;
+    border-color: #d6ccff;
+}
+.user-dashboard-logout i { font-size: 13px; }
 .user-dashboard-shell {
     width: min(1500px, calc(100% - 40px));
     display: grid;
