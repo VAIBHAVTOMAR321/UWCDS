@@ -19,12 +19,13 @@ export default function UserHeader() {
     <header className="user-dashboard-header">
       <a className="user-dashboard-brand" href="/" aria-label="UWCDS homepage">
         <img src={imageUrl('p4.jpeg')} alt="" />
-        <span>
-          <strong>UWCDS</strong>
-          <small>
+        <div className="user-dashboard-brand-text">
+         
+          <span>
 
-Uttarakhand Women & Child Development Society</small>
-        </span>
+Uttarakhand Women & Child Development Society</span>
+<span>Deptt. Of Women Empowerment & Child Development Uttarakhand</span>
+        </div>
       </a>
       <div className="user-dashboard-header-right">
         <span className="user-dashboard-avatar" aria-hidden="true">

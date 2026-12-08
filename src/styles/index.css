@@ -2667,13 +2667,13 @@ img { max-width: 100%; height: auto; display: block; }
 }
 
 .registration-page .registration-container {
-    width: min(1120px, calc(100% - 40px));
+  
     margin-inline: auto;
 }
 
 /* Form section and card */
 .user-dashboard-page .registration-application {
-    padding: 34px 0 58px;
+    padding: 0px 0 0px;
     background: linear-gradient(135deg, #f8f8ff 0%, #efefff 56%, #f6f7ff 100%);
 }
 
