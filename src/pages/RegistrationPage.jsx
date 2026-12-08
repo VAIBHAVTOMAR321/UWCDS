@@ -1,9 +1,10 @@
-
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import ContactAccessibilityBar from "../components/ContactAccessibilityBar";
+import SendOtp from "../components/SendOtp";
+import VerifyOtp from "../components/VerifyOtp";
 import { API_BASE_URL } from "../services/apiConfig.js";
 import "./RegistrationPage.css";
 
@@ -13,22 +14,9 @@ const API_URL = `${API_BASE_URL}register/`;
 // Fixed scheme name
 const SCHEME_NAME = "मुख्यमंत्री एकल महिला स्वरोजगार योजना";
 
-// Uttarakhand districts
-const DISTRICTS = [
-  "Almora",
-  "Bageshwar",
-  "Chamoli",
-  "Champawat",
-  "Dehradun",
-  "Haridwar",
-  "Nainital",
-  "Pauri Garhwal",
-  "Pithoragarh",
-  "Rudraprayag",
-  "Tehri Garhwal",
-  "Udham Singh Nagar",
-  "Uttarkashi",
-];
+// Districts API
+const DISTRICTS_URL = `${API_BASE_URL}districts/list/`;
+// Districts loaded from API
 
 // Extract a readable message from Django REST Framework responses
 const getErrorMessage = (data) => {
@@ -82,15 +70,50 @@ const RegistrationPage = () => {
     email: "",
     adhar_no: "",
     district: "",
-    password: "",
-    confirm_password: "",
   });
+
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [districts, setDistricts] = useState([]);
+  const [districtsLoading, setDistrictsLoading] = useState(true);
+
+  const [step, setStep] = useState("details"); // 'details' | 'otp' | 'password' | 'done'
+  const [otpModalOpen, setOtpModalOpen] = useState(false);
+
+  // Fetch districts from API on mount
+  useEffect(() => {
+    let cancelled = false;
+    const fetchDistricts = async () => {
+      setDistrictsLoading(true);
+      try {
+        const response = await fetch(DISTRICTS_URL, {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+          },
+          credentials: "include",
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!cancelled && data && Array.isArray(data.districts)) {
+          setDistricts(data.districts.map((d) => d.district).filter(Boolean));
+        }
+      } catch (error) {
+        console.error("Failed to load districts:", error);
+      } finally {
+        if (!cancelled) setDistrictsLoading(false);
+      }
+    };
+    fetchDistricts();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Handle form input changes
   const handleChange = (e) => {
@@ -120,8 +143,26 @@ const RegistrationPage = () => {
     setMessageType("");
   };
 
-  // Validate form
-  const validateForm = () => {
+  const handlePasswordChange = (e) => {
+    const { name, value } = e.target;
+
+    if (name === "password") {
+      setPassword(value);
+    } else if (name === "confirm_password") {
+      setConfirmPassword(value);
+    }
+
+    setErrors((prev) => ({
+      ...prev,
+      [name]: "",
+    }));
+
+    setMessage("");
+    setMessageType("");
+  };
+
+  // Validate personal info before sending OTP
+  const validatePersonalInfo = () => {
     const newErrors = {};
 
     if (!formData.mahila_name.trim()) {
@@ -146,28 +187,60 @@ const RegistrationPage = () => {
       newErrors.district = "Please select your district.";
     }
 
-    if (!formData.password) {
+    setErrors(newErrors);
+
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const personalInfoValid = Boolean(
+    formData.mahila_name.trim().length >= 2 &&
+    /^[6-9]\d{9}$/.test(formData.mobile) &&
+    (!formData.email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) &&
+    /^\d{12}$/.test(formData.adhar_no) &&
+    formData.district
+  );
+
+  // Validate password before final registration
+  const validatePassword = () => {
+    const newErrors = {};
+
+    if (!password) {
       newErrors.password = "Please create a password.";
-    } else if (formData.password.length < 8) {
+    } else if (password.length < 8) {
       newErrors.password = "Password must contain at least 8 characters.";
     } else if (
-      !/[A-Z]/.test(formData.password) ||
-      !/[a-z]/.test(formData.password) ||
-      !/[0-9]/.test(formData.password)
+      !/[A-Z]/.test(password) ||
+      !/[a-z]/.test(password) ||
+      !/[0-9]/.test(password)
     ) {
       newErrors.password =
         "Password must contain uppercase, lowercase and numeric characters.";
     }
 
-    if (!formData.confirm_password) {
+    if (!confirmPassword) {
       newErrors.confirm_password = "Please confirm your password.";
-    } else if (formData.password !== formData.confirm_password) {
+    } else if (password !== confirmPassword) {
       newErrors.confirm_password = "Passwords do not match.";
     }
 
     setErrors(newErrors);
 
     return Object.keys(newErrors).length === 0;
+  };
+
+  const handleOtpSent = () => {
+    setStep("otp");
+    setOtpModalOpen(true);
+  };
+
+  const handleOtpClose = () => {
+    setOtpModalOpen(false);
+    setStep("details");
+  };
+
+  const handleOtpVerified = () => {
+    setOtpModalOpen(false);
+    setStep("password");
   };
 
   // Submit registration
@@ -177,7 +250,7 @@ const RegistrationPage = () => {
     setMessage("");
     setMessageType("");
 
-    if (!validateForm()) {
+    if (!validatePassword()) {
       setMessage("Please correct the errors in the form.");
       setMessageType("error");
       return;
@@ -186,8 +259,6 @@ const RegistrationPage = () => {
     setLoading(true);
 
     try {
-      // Confirm password is validated on frontend only.
-      // It is not sent to the backend.
       const payload = {
         mahila_name: formData.mahila_name.trim(),
         mobile: formData.mobile,
@@ -195,7 +266,7 @@ const RegistrationPage = () => {
         adhar_no: formData.adhar_no,
         district: formData.district,
         scheme_name: SCHEME_NAME,
-        password: formData.password,
+        password,
       };
 
       const response = await fetch(API_URL, {
@@ -213,6 +284,22 @@ const RegistrationPage = () => {
       // Handle all unsuccessful responses, including HTTP 400
       if (!response.ok) {
         const errorMessage = getErrorMessage(data);
+
+        // If backend requires OTP verification before registration,
+        // re-show the Send OTP button and do not reveal password fields.
+        const otpRequired =
+          /otp/i.test(errorMessage) ||
+          /verify your mobile/i.test(errorMessage) ||
+          /mobile number with otp/i.test(errorMessage);
+
+        if (otpRequired) {
+          setStep("details");
+          setOtpModalOpen(false);
+          setMessage(errorMessage);
+          setMessageType("error");
+          setLoading(false);
+          return;
+        }
 
         setMessage(errorMessage);
         setMessageType("error");
@@ -269,12 +356,12 @@ const RegistrationPage = () => {
         email: "",
         adhar_no: "",
         district: "",
-        password: "",
-        confirm_password: "",
       });
-
+      setPassword("");
+      setConfirmPassword("");
       setErrors({});
       setShowPassword(false);
+      setStep("done");
 
     } catch (error) {
       console.error("Registration request failed:", error);
@@ -472,11 +559,21 @@ const RegistrationPage = () => {
                     >
                       <option value="">Select District</option>
 
-                      {DISTRICTS.map((district) => (
+                    {districtsLoading ? (
+                      <option value="" disabled>
+                        Loading districts...
+                      </option>
+                    ) : districts.length === 0 ? (
+                      <option value="" disabled>
+                        No districts available
+                      </option>
+                    ) : (
+                      districts.map((district) => (
                         <option key={district} value={district}>
                           {district}
                         </option>
-                      ))}
+                      ))
+                    )}
                     </select>
 
                     {errors.district && (
@@ -503,87 +600,91 @@ const RegistrationPage = () => {
 
                 </div>
 
-                {/* Password Section */}
-                <div className="form-step-heading registration-password-heading">
-                  <h3>Create Login Password</h3>
-                  <p>
-                    Create a password to access your registration account.
-                  </p>
-                </div>
+                {/* Password Section (shown only after OTP is verified) */}
+                {step === "password" && (
+                  <>
+                    <div className="form-step-heading registration-password-heading">
+                      <h3>Create Login Password</h3>
+                      <p>
+                        Create a password to access your registration account.
+                      </p>
+                    </div>
 
-                <div className="fields-grid">
+                    <div className="fields-grid">
 
-                  {/* Password */}
-                  <div className="field">
-                    <label htmlFor="password">
-                      Password <span>*</span>
-                    </label>
+                      {/* Password */}
+                      <div className="field">
+                        <label htmlFor="password">
+                          Password <span>*</span>
+                        </label>
 
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      id="password"
-                      name="password"
-                      placeholder="Create password"
-                      value={formData.password}
-                      onChange={handleChange}
-                      autoComplete="new-password"
-                      disabled={loading}
-                    />
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          id="password"
+                          name="password"
+                          placeholder="Create password"
+                          value={password}
+                          onChange={handlePasswordChange}
+                          autoComplete="new-password"
+                          disabled={loading}
+                        />
 
-                    {errors.password && (
-                      <small className="field-error">
-                        {errors.password}
-                      </small>
-                    )}
-                  </div>
+                        {errors.password && (
+                          <small className="field-error">
+                            {errors.password}
+                          </small>
+                        )}
+                      </div>
 
-                  {/* Confirm Password */}
-                  <div className="field">
-                    <label htmlFor="confirm_password">
-                      Confirm Password <span>*</span>
-                    </label>
+                      {/* Confirm Password */}
+                      <div className="field">
+                        <label htmlFor="confirm_password">
+                          Confirm Password <span>*</span>
+                        </label>
 
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      id="confirm_password"
-                      name="confirm_password"
-                      placeholder="Re-enter password"
-                      value={formData.confirm_password}
-                      onChange={handleChange}
-                      autoComplete="new-password"
-                      disabled={loading}
-                    />
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          id="confirm_password"
+                          name="confirm_password"
+                          placeholder="Re-enter password"
+                          value={confirmPassword}
+                          onChange={handlePasswordChange}
+                          autoComplete="new-password"
+                          disabled={loading}
+                        />
 
-                    {errors.confirm_password && (
-                      <small className="field-error">
-                        {errors.confirm_password}
-                      </small>
-                    )}
+                        {errors.confirm_password && (
+                          <small className="field-error">
+                            {errors.confirm_password}
+                          </small>
+                        )}
 
-                    {formData.confirm_password &&
-                      formData.password === formData.confirm_password && (
-                        <small className="field-success">
-                          Passwords match.
-                        </small>
-                      )}
-                  </div>
+                        {confirmPassword &&
+                          password === confirmPassword && (
+                          <small className="field-success">
+                            Passwords match.
+                          </small>
+                        )}
+                      </div>
 
-                </div>
+                    </div>
 
-                {/* Show Password */}
-                <div className="password-visibility">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={showPassword}
-                      onChange={(e) =>
-                        setShowPassword(e.target.checked)
-                      }
-                      disabled={loading}
-                    />
-                    Show password
-                  </label>
-                </div>
+                    {/* Show Password */}
+                    <div className="password-visibility">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={showPassword}
+                          onChange={(e) =>
+                            setShowPassword(e.target.checked)
+                          }
+                          disabled={loading}
+                        />
+                        Show password
+                      </label>
+                    </div>
+                  </>
+                )}
 
                 {/* API Success/Error Message */}
                 {message && (
@@ -604,25 +705,34 @@ const RegistrationPage = () => {
                   </div>
                 )}
 
-                {/* Submit */}
-                <div className="registration-form-actions">
-
-                  <button
-                    type="submit"
-                    className="registration-submit"
-                    disabled={loading}
-                  >
-                    {loading ? (
-                      <>
-                        <span className="registration-loader"></span>
-                        Submitting Registration...
-                      </>
-                    ) : (
-                      "Submit Registration"
+                {/* Submit / Send OTP actions */}
+                {step !== "done" && (
+                  <div className="registration-form-actions">
+                    {step === "details" && (
+                      <SendOtp
+                        phone={formData.mobile}
+                        onOtpSent={handleOtpSent}
+                        disabled={!personalInfoValid}
+                      />
                     )}
-                  </button>
-
-                </div>
+                    {step === "password" && (
+                      <button
+                        type="submit"
+                        className="registration-submit"
+                        disabled={loading}
+                      >
+                        {loading ? (
+                          <>
+                            <span className="registration-loader"></span>
+                            Registering...
+                          </>
+                        ) : (
+                          "Register"
+                        )}
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <p className="registration-required-note">
                   Fields marked with (*) are mandatory.
@@ -634,6 +744,16 @@ const RegistrationPage = () => {
           </div>
         </div>
       </section>
+
+      {/* OTP Verification Modal */}
+      {step === "otp" && (
+        <VerifyOtp
+          phone={formData.mobile}
+          isOpen={otpModalOpen}
+          onClose={handleOtpClose}
+          onVerified={handleOtpVerified}
+        />
+      )}
 
       <SiteFooter />
 
