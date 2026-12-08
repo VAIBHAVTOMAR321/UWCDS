@@ -5,6 +5,7 @@ import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import ContactAccessibilityBar from "../components/ContactAccessibilityBar";
 import { API_BASE_URL } from "../services/apiConfig.js";
+import "./RegistrationPage.css";
 
 // Django registration API
 const API_URL = `${API_BASE_URL}register/`;
@@ -290,7 +291,7 @@ const RegistrationPage = () => {
   };
 
   return (
-    <div className="registration-page">
+    <div className="registration-page registration-form-page">
 
       <ContactAccessibilityBar />
       <SiteHeader />
