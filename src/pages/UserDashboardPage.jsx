@@ -4,7 +4,9 @@ import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import UserHeader from '../components/UserHeader.jsx';
 import UserLeftNav from '../components/UserLeftNav.jsx';
 import { API_BASE_URL } from '../services/apiConfig.js';
+import { getApplicationFileName, getBankDetailRows, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
 import './UserDashboardPage.css';
+import '../styles/application-preview.css';
 
 const CDPO_DROPDOWN_URL = 'https://mahadevaaya.com/wecdallaward/wecdallaward_backend/api/cdpo-dropdown/';
 
@@ -125,6 +127,76 @@ const DISTRICT_LABELS = {
   uttarkashi: 'उत्तरकाशी',
 };
 
+const PREVIEW_STEP_SECTIONS = [
+  ['application_step_1', 'व्यक्तिगत जानकारी'],
+  ['application_step_2', 'पात्रता, आय, व्यवसाय एवं परियोजना'],
+  ['application_step_3', 'दस्तावेज एवं घोषणा'],
+  ['application_step_4', 'व्यवसाय विवरण सम्बन्धी प्रपत्र'],
+];
+const PREVIEW_FIELD_LABELS = {
+  id: 'पंजीकरण संख्या',
+  unique_id: 'यूज़र आईडी',
+  mahila_name: 'महिला का नाम',
+  mobile: 'मोबाइल नम्बर',
+  email: 'ईमेल',
+  adhar_no: 'आधार कार्ड संख्या',
+  district: 'जनपद',
+  scheme_name: 'योजना',
+  guardian_name: 'पिता / पति का नाम',
+  mother_name: 'माता का नाम',
+  village_ward: 'ग्राम / वार्ड',
+  development_project: 'बाल विकास परियोजना',
+  birth_date: 'जन्म तिथि',
+  family_income: 'पारिवारिक आय',
+  certifi_issue_date: 'प्रमाण-पत्र जारी दिनांक',
+  perman_add_proof: 'स्थायी निवास प्रमाण-पत्र संख्या',
+  pension_details: 'पेंशन का विवरण',
+  application_project_cost: 'प्रस्तावित परियोजना लागत',
+  application_support_amount: 'मांगी गई सहयोग राशि',
+  application_contribution_source: 'अंशदान का माध्यम',
+  business_name: 'व्यवसाय का नाम',
+  business_district: 'व्यवसाय जनपद',
+  business_block: 'विकासखण्ड / तहसील',
+  business_locality: 'ग्राम / मोहल्ला / तोक',
+  workplace_type: 'कार्यस्थल का प्रकार',
+  project_cost: 'परियोजना लागत',
+  support_amount: 'सहयोग राशि',
+  contribution: 'लाभार्थी का अंशदान',
+  contribution_source: 'अंशदान का स्रोत',
+  bank_details: 'बैंक विवरण',
+  bank_detail_account_holder: 'खाताधारक का नाम',
+  bank_detail_bank_name: 'बैंक का नाम',
+  bank_detail_branch: 'बैंक शाखा का नाम',
+  bank_detail_ifsc: 'IFSC कोड',
+  account_holder_name: 'खाताधारक का नाम',
+  bank_name: 'बैंक का नाम',
+  branch_name: 'बैंक शाखा का नाम',
+  ifsc_code: 'IFSC कोड',
+  photo: 'स्वप्रमाणित फोटो',
+  domicile_proof: 'स्थायी निवास प्रमाण',
+  birth_proof: 'जन्म तिथि प्रमाण',
+  category_proof: 'श्रेणी प्रमाण',
+  income_proof: 'आय प्रमाण',
+  pension_proof: 'पेंशन प्रमाण',
+  bank_passbook_file: 'बैंक पासबुक / वेतन विवरण',
+  no_double_benefit_proof: 'दोहरा लाभ स्वघोषणा प्रमाण',
+  declarant_name: 'घोषणाकर्ता का नाम',
+  signature_name: 'हस्ताक्षर का नाम',
+};
+const DOCUMENT_PREVIEW_FIELDS = new Set([
+  'photo', 'domicile_proof', 'birth_proof', 'category_proof',
+  'income_proof', 'pension_proof', 'bank_passbook_file', 'no_double_benefit_proof',
+]);
+const isPreviewImage = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
+const previewLabel = (name) => PREVIEW_FIELD_LABELS[name]
+  || name.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+const previewValue = (value) => {
+  if (value === null || value === undefined || value === '') return '';
+  if (typeof value === 'boolean') return value ? 'हाँ' : 'नहीं';
+  if (Array.isArray(value) || typeof value === 'object') return JSON.stringify(value, null, 2);
+  return String(value);
+};
+
 /** Converted from the supplied userdashboard.html; original wording and structure retained. */
 export default function UserDashboardPage() {
   const applicationFormRef = useRef(null);
@@ -137,6 +209,10 @@ export default function UserDashboardPage() {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewConfirmed, setPreviewConfirmed] = useState(false);
   const [isFinalSubmitted, setIsFinalSubmitted] = useState(false);
+  const [finalizedPreview, setFinalizedPreview] = useState(null);
+  const [finalizedPreviewLoading, setFinalizedPreviewLoading] = useState(false);
+  const [finalizedPreviewError, setFinalizedPreviewError] = useState('');
+  const [localPhotoPreviewUrl, setLocalPhotoPreviewUrl] = useState('');
 
   const businessFormRef = useRef(null);
   const previewConfirmedRef = useRef(false);
@@ -145,6 +221,71 @@ export default function UserDashboardPage() {
   const timersRef = useRef({});
   const savingRef = useRef({});
   const [stepMessages, setStepMessages] = useState({});
+
+  useEffect(() => {
+    if (!isPreviewOpen || isFinalSubmitted) return undefined;
+    const photoInput = applicationFormRef.current?.elements.namedItem('photo');
+    const photoFile = photoInput?.files?.[0];
+    if (!photoFile || (!photoFile.type.startsWith('image/') && !isPreviewImage(photoFile.name))) {
+      setLocalPhotoPreviewUrl('');
+      return undefined;
+    }
+
+    const objectUrl = URL.createObjectURL(photoFile);
+    setLocalPhotoPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [isPreviewOpen, isFinalSubmitted]);
+
+  const loadFinalizedPreview = async () => {
+    setFinalizedPreviewLoading(true);
+    setFinalizedPreviewError('');
+    try {
+      const response = await requestApplicationApi('all-step-print-preview/', 'GET');
+      const records = Array.isArray(response.data) ? response.data : [];
+      const registrationId = registrationIdRef.current;
+      if (!registrationId) throw new Error('पंजीकरण संख्या उपलब्ध नहीं है।');
+      const record = records.find((item) =>
+        String(item.id ?? item.registration ?? item.application_step_1?.registration) === String(registrationId)
+      );
+      if (!record) throw new Error('जमा किए गए आवेदन का पूर्वावलोकन उपलब्ध नहीं है।');
+      setFinalizedPreview(record);
+    } catch (error) {
+      console.error(error);
+      setFinalizedPreviewError(error.message || 'आवेदन का पूर्वावलोकन लोड नहीं हो सका।');
+    } finally {
+      setFinalizedPreviewLoading(false);
+    }
+  };
+
+  const openPreview = () => {
+    setIsPreviewOpen(true);
+    if (isFinalSubmitted) loadFinalizedPreview();
+  };
+
+  const buildFinalizedPreviewSections = (record) => {
+    const applicantFields = ['adhar_no'];
+    const applicantRows = applicantFields
+      .filter((name) => record[name] !== null && record[name] !== undefined && record[name] !== '')
+      .map((name) => ({ label: previewLabel(name), value: previewValue(record[name]) }));
+    if (record.user?.email) {
+      applicantRows.push({ label: previewLabel('email'), value: record.user.email });
+    }
+    return [
+      { title: 'आवेदक का विवरण', rows: applicantRows },
+      ...PREVIEW_STEP_SECTIONS.map(([key, title]) => {
+        const step = record[key] || {};
+        const rows = Object.entries(step).flatMap(([name, value]) => {
+          if (['id', 'user', 'registration', 'created_at', 'updated_at', 'status'].includes(name)) return [];
+          if (name === 'bank_details') {
+            return getBankDetailRows(value).map(({ label, value: bankValue }) => ({ label, value: bankValue }));
+          }
+          if (value === null || value === '') return [];
+          return [{ label: previewLabel(name), value, file: DOCUMENT_PREVIEW_FIELDS.has(name) }];
+        });
+        return { title, rows };
+      }),
+    ];
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -979,6 +1120,7 @@ export default function UserDashboardPage() {
 
       fields.forEach((field) => {
         if (field.type === 'hidden' || ['button', 'submit', 'reset'].includes(field.type)) return;
+        if (title === 'व्यक्तिगत जानकारी' && ['fullName', 'mobile', 'district'].includes(field.name)) return;
         let value = '';
         let label = field.getAttribute('aria-label')
           || field.closest('.field')?.querySelector('span')?.textContent
@@ -998,7 +1140,12 @@ export default function UserDashboardPage() {
         } else if (field.type === 'file') {
           const existingFile = Array.from(field.parentElement?.querySelectorAll('[data-existing-file]') || [])
             .find((link) => link.dataset.existingFile === field.name);
-          value = field.files?.[0]?.name || (existingFile ? 'पहले से अपलोड है' : '');
+          const selectedFile = field.files?.[0];
+          const existingPath = existingFile?.getAttribute('href') || '';
+          value = selectedFile?.name || (existingPath ? getApplicationFileName(existingPath) : existingFile ? 'पहले से अपलोड है' : '');
+          label = String(label).replace(/\s+/g, ' ').replace(/\s*\*\s*/g, ' ').trim();
+          if (value) rows.push({ label, value, file: true, fileUrl: selectedFile ? '' : existingPath });
+          return;
         } else if (field.tagName === 'SELECT') {
           value = field.selectedOptions[0]?.textContent?.trim() || '';
         } else {
@@ -1013,6 +1160,63 @@ export default function UserDashboardPage() {
       return { title, rows };
     });
   };
+
+  const getCandidatePhoto = () => {
+    const photoPath = finalizedPreview?.application_step_3?.photo;
+    if (isFinalSubmitted) {
+      return { path: photoPath || '', url: photoPath ? resolveApplicationFileUrl(photoPath) : '' };
+    }
+
+    const photoInput = applicationFormRef.current?.elements.namedItem('photo');
+    const existingFile = photoInput?.parentElement?.querySelector('[data-existing-file="photo"]');
+    if (photoInput?.files?.[0]) {
+      return {
+        path: photoInput.files[0].name,
+        url: localPhotoPreviewUrl,
+      };
+    }
+    const existingPath = existingFile?.getAttribute('href') || '';
+    return { path: existingPath, url: existingPath ? resolveApplicationFileUrl(existingPath) : '' };
+  };
+
+  const renderPreviewRowValue = (row) => {
+    if (row.file) {
+      const filePath = row.fileUrl || row.value;
+      const fileName = getApplicationFileName(filePath);
+      const hasPath = Boolean(row.fileUrl) || /[\\/]/.test(String(filePath || ''));
+      const url = hasPath ? resolveApplicationFileUrl(filePath) : '';
+      if (!url) return fileName || row.value;
+      return (
+        <div className="application-preview-file">
+          {isPreviewImage(filePath) ? (
+            <>
+              <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${row.label}`}>
+                <img
+                  src={url}
+                  alt={fileName || row.label}
+                  onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                />
+              </a>
+              <span>{fileName}</span>
+            </>
+          ) : <a href={url} target="_blank" rel="noopener noreferrer">{fileName}</a>}
+        </div>
+      );
+    }
+    return previewValue(row.value);
+  };
+
+  const getCurrentFormValue = (name) => {
+    const field = applicationFormRef.current?.elements.namedItem(name);
+    return field instanceof RadioNodeList ? field.value : field?.value || '';
+  };
+  const candidatePhoto = getCandidatePhoto();
+  const previewName = finalizedPreview?.mahila_name || getCurrentFormValue('fullName') || 'आवेदक का नाम';
+  const previewMobile = finalizedPreview?.mobile || getCurrentFormValue('mobile');
+  const previewDistrict = finalizedPreview?.district || getCurrentFormValue('district');
+  const previewRegistrationId = finalizedPreview?.id || registrationIdRef.current;
+  const previewUniqueId = finalizedPreview?.user?.unique_id;
+  const previewScheme = finalizedPreview?.scheme_name || 'मुख्यमंत्री एकल महिला स्वरोजगार योजना';
 
   return (
     <div className="registration-page user-dashboard-page">
@@ -1035,14 +1239,14 @@ export default function UserDashboardPage() {
         {isFinalSubmitted && (
           <div className="application-finalized-message" role="status">
             <p>आपका आवेदन अंतिम रूप से जमा हो गया है।</p>
-            <button type="button" className="registration-submit" onClick={() => setIsPreviewOpen(true)}>
+            <button type="button" className="registration-submit" onClick={openPreview}>
               आवेदन का पूर्वावलोकन देखें
             </button>
           </div>
         )}
         <form className="application-card registration-form" id="application-form" data-react-managed noValidate ref={applicationFormRef}>
           <div className="form-topline">
-            <div>
+            <div className="application-preview-identity-badges">
               <p className="section-kicker">मुख्यमंत्री एकल महिला स्वरोजगार योजना</p>
               <h2>आवेदक का विवरण</h2>
             </div>
@@ -1250,23 +1454,65 @@ export default function UserDashboardPage() {
               >×</button>
             </header>
             <div className="application-preview-sections">
-              {buildPreviewSections().map(({ title, rows }) => (
-                <section className="application-preview-group" key={title}>
-                  <h3>{title}</h3>
-                  {rows.length ? (
-                    <div className="application-preview-table-wrap">
-                      <table className="application-preview-table">
-                        <thead><tr><th>विवरण</th><th>दर्ज जानकारी</th></tr></thead>
-                        <tbody>
-                          {rows.map((row, index) => (
-                            <tr key={`${row.label}-${index}`}><th scope="row">{row.label}</th><td>{row.value}</td></tr>
-                          ))}
-                        </tbody>
-                      </table>
+              {isFinalSubmitted && finalizedPreviewLoading ? (
+                <p className="application-preview-empty" role="status">जमा किए गए आवेदन का विवरण लोड हो रहा है…</p>
+              ) : isFinalSubmitted && finalizedPreviewError ? (
+                <p className="application-preview-empty" role="alert">{finalizedPreviewError}</p>
+              ) : (
+                <article className="application-preview-sheet">
+                  <header className="application-preview-hero">
+                    <div className="application-preview-photo">
+                      {candidatePhoto.url && isPreviewImage(candidatePhoto.path) ? (
+                        <a href={candidatePhoto.url} target="_blank" rel="noopener noreferrer" aria-label={`${previewName} की फोटो खोलें`}>
+                          <img
+                            src={candidatePhoto.url}
+                            alt={`${previewName} की फोटो`}
+                            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                          />
+                        </a>
+                      ) : candidatePhoto.url ? (
+                        <a href={candidatePhoto.url} target="_blank" rel="noopener noreferrer">
+                          फोटो दस्तावेज़ देखें
+                        </a>
+                      ) : <span>आवेदक की फोटो</span>}
                     </div>
-                  ) : <p className="application-preview-empty">इस चरण में कोई विवरण दर्ज नहीं है।</p>}
-                </section>
-              ))}
+                    <div className="application-preview-identity">
+                      <p className="section-kicker">आवेदन पत्र · पूर्वावलोकन</p>
+                      <h3>{previewName}</h3>
+                      <p>{previewScheme}</p>
+                      {(previewMobile || previewDistrict) && (
+                        <p>{[previewMobile, previewDistrict].filter(Boolean).join(' · ')}</p>
+                      )}
+                      <div>
+                        {previewRegistrationId && (
+                          <span className="application-preview-number">पंजीकरण संख्या: {previewRegistrationId}</span>
+                        )}
+                        {previewUniqueId && (
+                          <span className="application-preview-number">यूज़र आईडी: {previewUniqueId}</span>
+                        )}
+                      </div>
+                    </div>
+                  </header>
+                  {(isFinalSubmitted
+                    ? (finalizedPreview ? buildFinalizedPreviewSections(finalizedPreview) : [])
+                    : buildPreviewSections()
+                  ).map(({ title, rows }, index) => (
+                    <section className="application-preview-group" key={title}>
+                      <h3><span>{String(index + 1).padStart(2, '0')}</span>{title}</h3>
+                      {rows.length ? (
+                        <div className="application-preview-grid">
+                          {rows.map((row) => (
+                            <div className="application-preview-item" key={`${title}-${row.label}`}>
+                              <span className="application-preview-item-label">{row.label}</span>
+                              <div className="application-preview-item-value">{renderPreviewRowValue(row)}</div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : <p className="application-preview-empty">इस चरण में कोई विवरण दर्ज नहीं है।</p>}
+                    </section>
+                  ))}
+                </article>
+              )}
             </div>
             {!isFinalSubmitted && (
               <>

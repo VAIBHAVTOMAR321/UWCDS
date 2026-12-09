@@ -5,7 +5,77 @@ import "../Secretary_login/SecretaryLeftnav.css";
 import SecretaryHeader from "./SecretaryHeader.jsx";
 import SecretaryLeftNav from "./SecretaryLeftNav.jsx";
 import { API_BASE_URL } from '../services/apiConfig.js';
+import { getApplicationFileName, getBankDetailRows, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
+import '../styles/application-preview.css';
+import SecretaryExcelExport from './SecretaryExcelExport.jsx';
 
+const FIELD_LABELS = {
+  mahila_name: 'Mahila Name',
+  mobile: 'Mobile',
+  adhar_no: 'Aadhaar Number',
+  scheme_name: 'Scheme',
+  guardian_name: 'Guardian Name',
+  mother_name: 'Mother Name',
+  village_ward: 'Village / Ward',
+  development_project: 'Development Project',
+  birth_date: 'Birth Date',
+  family_income: 'Family Income',
+  pension_details: 'Pension Details',
+  perman_add_proof: 'Permanent Address Proof Number',
+  certifi_issue_date: 'Certificate Issue Date',
+  other_department_funds: 'Other Department Funds',
+  other_department_name: 'Other Department Name',
+  other_department_amount: 'Other Department Amount',
+  no_double_benefit_declaration: 'No Double Benefit Declaration',
+  application_project_cost: 'Application Project Cost',
+  application_support_amount: 'Application Support Amount',
+  application_contribution_source: 'Application Contribution Source',
+  domicile_proof: 'Domicile Proof',
+  birth_proof: 'Birth Proof',
+  category_proof: 'Category Proof',
+  income_proof: 'Income Proof',
+  pension_proof: 'Pension Proof',
+  bank_passbook_file: 'Bank Passbook',
+  no_double_benefit_proof: 'No Double Benefit Proof',
+  declarant_name: 'Declarant Name',
+  signature_name: 'Signature Name',
+  business_name: 'Business Name',
+  business_district: 'Business District',
+  business_block: 'Business Block',
+  business_locality: 'Business Locality',
+  workplace_type: 'Workplace Type',
+  annual_rent: 'Annual Rent',
+  project_cost: 'Project Cost',
+  support_amount: 'Support Amount',
+  contribution: 'Contribution',
+  contribution_source: 'Contribution Source',
+  bank_loan_details: 'Bank Loan Details',
+  linked_bank_account_details: 'Linked Bank Account Details',
+  contribution_account_details: 'Contribution Account Details',
+  bank_detail_account_holder: 'खाताधारक का नाम',
+  bank_detail_bank_name: 'बैंक का नाम',
+  bank_detail_branch: 'बैंक शाखा का नाम',
+  bank_detail_ifsc: 'IFSC कोड',
+  account_holder_name: 'खाताधारक का नाम',
+  bank_name: 'बैंक का नाम',
+  branch_name: 'बैंक शाखा का नाम',
+  ifsc_code: 'IFSC कोड',
+};
+const DOCUMENT_FIELDS = [
+  'photo', 'domicile_proof', 'birth_proof', 'category_proof',
+  'income_proof', 'pension_proof', 'bank_passbook_file', 'no_double_benefit_proof',
+];
+const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
+const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
+const formatLabel = (name) => FIELD_LABELS[name] || name.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+const formatValue = (value) => {
+  if (value === null || value === undefined || value === '') return '-';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value) || typeof value === 'object') return JSON.stringify(value, null, 2);
+  return String(value);
+};
+const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
+const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
 const SecretaryDeatils2627 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -21,23 +91,30 @@ const SecretaryDeatils2627 = () => {
   const [registrations, setRegistrations] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [selectedRegistration, setSelectedRegistration] = useState(null);
   const [showModal, setShowModal] = useState(false);
 
   const uniqueDistricts = useMemo(() => {
-    const set = new Set();
+    const districtsByKey = new Map();
     registrations.forEach((reg) => {
-      if (reg.district) set.add(reg.district);
+      const district = normalizeDistrict(reg.district);
+      const key = getDistrictKey(district);
+      if (key && !districtsByKey.has(key)) districtsByKey.set(key, district);
     });
-    return [...set].sort();
+    return [...districtsByKey.values()].sort((a, b) => a.localeCompare(b, 'hi'));
   }, [registrations]);
 
   const [selectedDistricts, setSelectedDistricts] = useState([]);
+  const selectedDistrictKeys = useMemo(
+    () => new Set(selectedDistricts.map(getDistrictKey)),
+    [selectedDistricts],
+  );
 
   const filteredRegistrations = useMemo(() => {
-    if (selectedDistricts.length === 0) return registrations;
-    return registrations.filter((reg) => selectedDistricts.includes(reg.district));
-  }, [registrations, selectedDistricts]);
+    if (selectedDistrictKeys.size === 0) return registrations;
+    return registrations.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
+  }, [registrations, selectedDistrictKeys]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -55,14 +132,20 @@ const SecretaryDeatils2627 = () => {
     const loadRegistrations = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`${API_BASE_URL}director/mahila-registrations/`);
+        const response = await fetch(`${API_BASE_URL}director/mahila-registrations/`, {
+          headers: { Accept: 'application/json' },
+        });
         const data = await response.json();
+        if (!response.ok || data.success !== true || !Array.isArray(data.data)) {
+          throw new Error(data.message || data.detail || data.error || 'Failed to load registrations.');
+        }
         if (data.success && data.data) {
           setRegistrations(data.data);
           setTotalCount(data.count || data.data.length);
         }
       } catch (error) {
         console.error('Failed to fetch registrations:', error);
+        setLoadError(error.message || 'Failed to load registrations.');
       } finally {
         setLoading(false);
       }
@@ -95,8 +178,90 @@ const SecretaryDeatils2627 = () => {
       'rejected': 'bg-danger',
       'completed': 'bg-primary'
     };
-    return badges[status] || 'bg-secondary';
+    const normalized = String(status || '').toLowerCase();
+    return badges[normalized] || (normalized === 'complete' ? 'bg-primary' : 'bg-secondary');
   };
+
+  const renderDocument = (field, path) => {
+    const url = resolveApplicationFileUrl(path);
+    if (!url) return '-';
+    return (
+      <div className="application-preview-file">
+        <a href={url} target="_blank" rel="noopener noreferrer">{getApplicationFileName(path)}</a>
+        {isImageFile(path) && (
+          <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${formatLabel(field)}`}>
+            <img
+              src={url}
+              alt={getApplicationFileName(path)}
+              onError={(event) => { event.currentTarget.style.display = 'none'; }}
+            />
+          </a>
+        )}
+        {isPdfFile(path) && <span className="application-preview-number">PDF दस्तावेज़</span>}
+      </div>
+    );
+  };
+
+  const renderSection = (title, record, step3 = false) => {
+    if (!record || typeof record !== 'object') return null;
+    const rows = Object.entries(record).filter(([key, value]) =>
+      !['status', 'created_at', 'updated_at', 'bank_details'].includes(key)
+      && value !== null
+      && value !== ''
+    );
+    const bankDetailRows = getBankDetailRows(record.bank_details);
+    if (!rows.length && !bankDetailRows.length) return null;
+    return (
+      <section className="application-preview-group" key={title}>
+        <h3>{title}</h3>
+        <div className="application-preview-grid">
+          {rows.map(([key, value]) => (
+            <div className="application-preview-item" key={`${title}-${key}`}>
+              <span className="application-preview-item-label">{formatLabel(key)}</span>
+              <div className="application-preview-item-value">
+              {step3 && DOCUMENT_FIELDS.includes(key) && typeof value === 'string'
+                ? renderDocument(key, value)
+                : formatValue(value)}
+              </div>
+            </div>
+          ))}
+          {bankDetailRows.map(({ label, value }) => (
+            <div className="application-preview-item" key={`${title}-${label}`}>
+              <span className="application-preview-item-label">{label}</span>
+              <div className="application-preview-item-value">{formatValue(value)}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  };
+
+  const renderApplicantPhoto = (registration) => {
+    const path = registration?.application_step_3?.photo || '';
+    const url = resolveApplicationFileUrl(path);
+    if (url && isImageFile(path)) {
+      return (
+        <a href={url} target="_blank" rel="noopener noreferrer" aria-label="आवेदक की फोटो खोलें">
+          <img
+            src={url}
+            alt={`${registration.mahila_name || 'आवेदक'} की फोटो`}
+            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+          />
+        </a>
+      );
+    }
+    if (url) {
+      return <a href={url} target="_blank" rel="noopener noreferrer">फोटो दस्तावेज़ देखें</a>;
+    }
+    return <span>आवेदक की फोटो</span>;
+  };
+
+  const registrationStatus = (registration) =>
+    registration?.application_step_4?.status
+    || registration?.application_step_3?.status
+    || registration?.application_step_2?.status
+    || registration?.application_step_1?.status
+    || 'N/A';
 
    return (
      <div className="dashboard-container">
@@ -114,45 +279,68 @@ const SecretaryDeatils2627 = () => {
          />
          <div className="dashboard-content">
             <Container fluid className="dashboard-box">
-              <div className="d-flex justify-content-between align-items-start mb-3 gap-3">
+              <div className="d-flex justify-content-between align-items-start mb-3 gap-3 flex-wrap">
                 <div>
                   <h4>Mahila Registrations</h4>
-                  <span className="badge bg-primary fs-6">Total: {filteredRegistrations.length}</span>
+                  <span className="badge bg-primary fs-6">Total: {totalCount}</span>
                 </div>
-<div className="district-filter">
-                    <details>
-                      <summary className="btn btn-outline-secondary">Filter by District</summary>
-                      <div className="border rounded p-2 mt-1" style={{maxHeight:'200px',overflow:'auto'}}>
-                        {uniqueDistricts.map((district) => (
-                          <div key={district}>
-                            <label>
-                              <input
-                                type="checkbox"
-                                className="form-check-input me-2"
-                                checked={selectedDistricts.includes(district)}
-                                onChange={() => {
-                                  if (selectedDistricts.includes(district)) {
-                                    setSelectedDistricts(selectedDistricts.filter((d) => d !== district));
-                                  } else {
-                                    setSelectedDistricts([...selectedDistricts, district]);
-                                  }
-                                }}
-                              />
+                <div className="d-flex align-items-center gap-2 ms-auto flex-wrap">
+                  <details className="position-relative">
+                    <summary className="btn btn-outline-secondary">
+                      जनपद: {selectedDistrictKeys.size ? `${selectedDistrictKeys.size} चयनित` : 'सभी'}
+                    </summary>
+                    <div
+                      className="position-absolute end-0 border rounded shadow bg-white p-3 mt-1"
+                      style={{ width: '260px', maxHeight: '320px', overflowY: 'auto', zIndex: 1050 }}
+                    >
+                      <div className="d-flex justify-content-between align-items-center mb-2">
+                        <strong>जनपद चुनें</strong>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-link p-0"
+                          onClick={() => setSelectedDistricts([])}
+                          disabled={selectedDistrictKeys.size === 0}
+                        >
+                          चयन हटाएँ
+                        </button>
+                      </div>
+                      {uniqueDistricts.length ? uniqueDistricts.map((district) => {
+                        const districtKey = getDistrictKey(district);
+                        return (
+                          <div className="form-check" key={districtKey}>
+                            <input
+                              id={`district-filter-${districtKey}`}
+                              type="checkbox"
+                              className="form-check-input"
+                              checked={selectedDistrictKeys.has(districtKey)}
+                              onChange={() => {
+                                setSelectedDistricts((current) => (
+                                  current.some((selected) => getDistrictKey(selected) === districtKey)
+                                    ? current.filter((selected) => getDistrictKey(selected) !== districtKey)
+                                    : [...current, district]
+                                ));
+                              }}
+                            />
+                            <label className="form-check-label" htmlFor={`district-filter-${districtKey}`}>
                               {district}
                             </label>
                           </div>
-                        ))}
-                      </div>
-                    </details>
-                  </div>
+                        );
+                      }) : <span className="text-muted">कोई जनपद उपलब्ध नहीं</span>}
+                    </div>
+                  </details>
+                  <SecretaryExcelExport registrations={filteredRegistrations} />
+                </div>
               </div>
-             
+
              {loading ? (
                <div className="text-center py-5">
                  <div className="spinner-border text-primary" role="status">
                    <span className="visually-hidden">Loading...</span>
                  </div>
                </div>
+              ) : loadError ? (
+                 <div className="alert alert-danger" role="alert">{loadError}</div>
               ) : filteredRegistrations.length === 0 ? (
                 <div className="text-center py-5 text-muted">
                   No registrations found
@@ -165,7 +353,13 @@ const SecretaryDeatils2627 = () => {
                         <th>#</th>
                         <th>Name</th>
                         <th>Mobile</th>
+                        <th>Aadhaar</th>
                         <th>District</th>
+                        <th>Guardian</th>
+                        <th>Village / Ward</th>
+                        <th>Category</th>
+                        <th>Business</th>
+                        <th>Project Cost</th>
                         <th>Status</th>
                         <th>Action</th>
                       </tr>
@@ -176,10 +370,16 @@ const SecretaryDeatils2627 = () => {
                          <td>{index + 1}</td>
                          <td>{reg.mahila_name || reg.user?.username || '-'}</td>
                          <td>{reg.mobile || reg.user?.phone || '-'}</td>
+                         <td>{reg.adhar_no || '-'}</td>
                          <td>{reg.district || '-'}</td>
+                         <td>{reg.application_step_1?.guardian_name || '-'}</td>
+                         <td>{reg.application_step_1?.village_ward || '-'}</td>
+                         <td>{reg.application_step_2?.category || '-'}</td>
+                         <td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
+                         <td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
                          <td>
-                           <span className={`badge ${getStatusBadge(reg.application_step_1?.status)}`}>
-                             {reg.application_step_1?.status || 'N/A'}
+                           <span className={`badge ${getStatusBadge(registrationStatus(reg))}`}>
+                             {registrationStatus(reg)}
                            </span>
                          </td>
                          <td>
@@ -201,64 +401,54 @@ const SecretaryDeatils2627 = () => {
          </div>
        </div>
 
-       <Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered>
+       <Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered dialogClassName="application-preview-secretary">
          <Modal.Header closeButton>
-           <Modal.Title>Registration Details - {selectedRegistration?.mahila_name || 'N/A'}</Modal.Title>
+           <Modal.Title>आवेदन का विवरण - {selectedRegistration?.mahila_name || 'N/A'}</Modal.Title>
          </Modal.Header>
          <Modal.Body>
            {selectedRegistration && (
-             <div className="table-responsive">
-               <Table striped bordered hover className="align-middle">
-                 <thead className="table-light">
-                   <tr>
-                     <th>Field</th>
-                     <th>Value</th>
-                   </tr>
-                 </thead>
-                 <tbody>
-                   <tr><td><strong>Registration ID</strong></td><td>{selectedRegistration.id}</td></tr>
-                   <tr><td><strong>Mahila Name</strong></td><td>{selectedRegistration.mahila_name}</td></tr>
-                   <tr><td><strong>Mobile</strong></td><td>{selectedRegistration.mobile}</td></tr>
-                   <tr><td><strong>Aadhar No</strong></td><td>{selectedRegistration.adhar_no}</td></tr>
-                   <tr><td><strong>District</strong></td><td>{selectedRegistration.district}</td></tr>
-                   <tr><td><strong>Scheme</strong></td><td>{selectedRegistration.scheme_name}</td></tr>
-                   <tr><td><strong>Created At</strong></td><td>{formatDate(selectedRegistration.created_at)}</td></tr>
-                   
-                   <tr className="table-secondary"><td colSpan="2"><strong>Step 1 - Basic Details</strong></td></tr>
-                   <tr><td>Status</td><td><span className={`badge ${getStatusBadge(selectedRegistration.application_step_1?.status)}`}>{selectedRegistration.application_step_1?.status}</span></td></tr>
-                   <tr><td>Guardian Name</td><td>{selectedRegistration.application_step_1?.guardian_name || '-'}</td></tr>
-                   <tr><td>Mother Name</td><td>{selectedRegistration.application_step_1?.mother_name || '-'}</td></tr>
-                   <tr><td>Village/Ward</td><td>{selectedRegistration.application_step_1?.village_ward || '-'}</td></tr>
-                   <tr><td>Development Project</td><td>{selectedRegistration.application_step_1?.development_project || '-'}</td></tr>
-                   <tr><td>Birth Date</td><td>{formatDate(selectedRegistration.application_step_1?.birth_date)}</td></tr>
-                   
-                   <tr className="table-secondary"><td colSpan="2"><strong>Step 2 - Financial Details</strong></td></tr>
-                   <tr><td>Status</td><td><span className={`badge ${getStatusBadge(selectedRegistration.application_step_2?.status)}`}>{selectedRegistration.application_step_2?.status}</span></td></tr>
-                   <tr><td>Category</td><td>{selectedRegistration.application_step_2?.category || '-'}</td></tr>
-                   <tr><td>Family Income</td><td>{selectedRegistration.application_step_2?.family_income || '-'}</td></tr>
-                   <tr><td>Permanent Address Proof Number</td><td>{selectedRegistration.application_step_2?.perman_add_proof ?? selectedRegistration.application_step_2?.permanent_address_proof ?? '-'}</td></tr>
-                   <tr><td>Certificate Issue Date</td><td>{formatDate(selectedRegistration.application_step_2?.certifi_issue_date || selectedRegistration.application_step_2?.certificate_issue_date)}</td></tr>
-                   <tr><td>Pension Details</td><td>{selectedRegistration.application_step_2?.pension_details || '-'}</td></tr>
-                   <tr><td>Business</td><td>{selectedRegistration.application_step_2?.business || '-'}</td></tr>
-                   
-                   <tr className="table-secondary"><td colSpan="2"><strong>Step 3 - Documents</strong></td></tr>
-                   <tr><td>Status</td><td><span className={`badge ${getStatusBadge(selectedRegistration.application_step_3?.status)}`}>{selectedRegistration.application_step_3?.status}</span></td></tr>
-                   <tr><td>Photo</td><td>{selectedRegistration.application_step_3?.photo ? 'Uploaded' : 'Not Uploaded'}</td></tr>
-                   <tr><td>Domicile Proof</td><td>{selectedRegistration.application_step_3?.domicile_proof ? 'Uploaded' : 'Not Uploaded'}</td></tr>
-                   <tr><td>Birth Proof</td><td>{selectedRegistration.application_step_3?.birth_proof ? 'Uploaded' : 'Not Uploaded'}</td></tr>
-                   <tr><td>Category Proof</td><td>{selectedRegistration.application_step_3?.category_proof ? 'Uploaded' : 'Not Uploaded'}</td></tr>
-                   <tr><td>Income Proof</td><td>{selectedRegistration.application_step_3?.income_proof ? 'Uploaded' : 'Not Uploaded'}</td></tr>
-                   
-                   <tr className="table-secondary"><td colSpan="2"><strong>Step 4 - Project Details</strong></td></tr>
-                   <tr><td>Status</td><td><span className={`badge ${getStatusBadge(selectedRegistration.application_step_4?.status)}`}>{selectedRegistration.application_step_4?.status}</span></td></tr>
-                   <tr><td>Business Name</td><td>{selectedRegistration.application_step_4?.business_name || '-'}</td></tr>
-                   <tr><td>Business District</td><td>{selectedRegistration.application_step_4?.business_district || '-'}</td></tr>
-                   <tr><td>Business Block</td><td>{selectedRegistration.application_step_4?.business_block || '-'}</td></tr>
-                   <tr><td>Project Cost</td><td>{selectedRegistration.application_step_4?.project_cost || '-'}</td></tr>
-                   <tr><td>Support Amount</td><td>{selectedRegistration.application_step_4?.support_amount || '-'}</td></tr>
-                 </tbody>
-               </Table>
-             </div>
+             <article className="application-preview-sheet">
+               <header className="application-preview-hero">
+                 <div className="application-preview-photo">{renderApplicantPhoto(selectedRegistration)}</div>
+                 <div className="application-preview-identity">
+                   <p className="section-kicker">आवेदन पत्र · सचिवालय दृश्य</p>
+                   <h3>{selectedRegistration.mahila_name || selectedRegistration.user?.username || 'आवेदक का नाम'}</h3>
+                   <p>{selectedRegistration.scheme_name || 'मुख्यमंत्री एकल महिला स्वरोजगार योजना'}</p>
+                   <p>{[
+                     selectedRegistration.mobile || selectedRegistration.user?.phone,
+                     selectedRegistration.district,
+                   ].filter(Boolean).join(' · ')}</p>
+                   <div className="application-preview-identity-badges">
+                     <span className="application-preview-number">पंजीकरण संख्या: {formatValue(selectedRegistration.id)}</span>
+                     {selectedRegistration.user?.unique_id && (
+                       <span className="application-preview-number">यूज़र आईडी: {selectedRegistration.user.unique_id}</span>
+                     )}
+                   </div>
+                 </div>
+               </header>
+               <section className="application-preview-group">
+                 <h3><span>01</span>आवेदक एवं पंजीकरण विवरण</h3>
+                 <div className="application-preview-grid">
+                   {[
+                     ['लॉगिन आईडी', selectedRegistration.login],
+                     ['यूज़र रिकॉर्ड आईडी', selectedRegistration.user?.id],
+                     ['यूज़र नाम', selectedRegistration.user?.username],
+                     ['ईमेल', selectedRegistration.user?.email],
+                     ['भूमिका', selectedRegistration.user?.role],
+                     ['जनपद', selectedRegistration.district],
+                   ].map(([label, value]) => (
+                     <div className="application-preview-item" key={label}>
+                       <span className="application-preview-item-label">{label}</span>
+                       <div className="application-preview-item-value">{formatValue(value)}</div>
+                     </div>
+                   ))}
+                 </div>
+               </section>
+               {renderSection('02 · व्यक्तिगत जानकारी', selectedRegistration.application_step_1)}
+               {renderSection('03 · पात्रता, आय एवं व्यवसाय', selectedRegistration.application_step_2)}
+               {renderSection('04 · दस्तावेज एवं घोषणा', selectedRegistration.application_step_3, true)}
+               {renderSection('05 · व्यवसाय एवं परियोजना विवरण', selectedRegistration.application_step_4)}
+             </article>
            )}
          </Modal.Body>
          <Modal.Footer>
