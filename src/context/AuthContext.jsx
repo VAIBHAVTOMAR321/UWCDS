@@ -52,36 +52,21 @@ export function AuthProvider({ children }) {
   const restoreSession = useCallback(async () => {
     const expectedRole = window.sessionStorage.getItem(AUTH_ROLE_STORAGE_KEY);
     let restoredRole = expectedRole;
-    let refreshCompleted = false;
     setLoading(true);
     try {
       let authenticatedUser;
       if (expectedRole) {
         await refreshSession();
-        refreshCompleted = true;
-        authenticatedUser = await getAuthenticatedUser();
+        authenticatedUser = { role: expectedRole };
       } else {
         try {
           authenticatedUser = await getAuthenticatedUser();
         } catch (error) {
-          if (error.status !== 403 && !isUnauthenticatedError(error)) throw error;
-          try {
-            await refreshSession();
-            refreshCompleted = true;
-          } catch (refreshError) {
-            if (
-              isUnauthenticatedError(refreshError)
-              || refreshError.message === 'The CSRF cookie is missing. Please reload the page and try again.'
-            ) return null;
-            throw refreshError;
-          }
-          authenticatedUser = await getAuthenticatedUser();
+          if (error.status === 403 || isUnauthenticatedError(error)) return null;
+          throw error;
         }
         restoredRole = authenticatedUser.role;
-        if (!refreshCompleted) {
-          await refreshSession();
-          refreshCompleted = true;
-        }
+        await refreshSession();
       }
 
       restoredRole = authenticatedUser.role;

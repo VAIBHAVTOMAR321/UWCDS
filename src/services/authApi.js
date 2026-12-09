@@ -131,8 +131,11 @@ export function loginUser(username, password) {
 
 export function refreshSession() {
   return request('refresh-token', { method: 'POST', csrf: true }).then((result) => {
-    if (typeof result.access_token !== 'string' || !result.access_token.trim()) {
-      throw new AuthApiError('Your session has expired. Please log in again.', 401);
+    if (result.success !== true) {
+      throw new AuthApiError(
+        result.message || 'Your session has timed out. Please log in again.',
+        401
+      );
     }
     return result;
   });
