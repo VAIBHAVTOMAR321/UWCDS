@@ -11,6 +11,7 @@ export default function SiteFooter() {
         </a>
         <p>मुख्यमंत्री एकल महिला स्वरोजगार योजना<br /><span>योजना जानकारी एवं आवेदन प्रारूप</span></p>
         <a className="footer-top" href="#main-content">पृष्ठ के शीर्ष पर ↑</a>
+        <p className="footer-credit">Designed by <a href="https://brainrock.in/" target="_blank" rel="noopener noreferrer">Brainrock</a></p>
       </div>
     </footer>
   );

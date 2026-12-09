@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 import SendOtp from '../components/SendOtp.jsx';
 import VerifyOtp from '../components/VerifyOtp.jsx';
-import { imageUrl } from '../utils/imageUrl.js';
+import Logo  from "../assets/images/p4.jpeg"
 import { API_BASE_URL } from '../services/apiConfig.js';
 
 const CHANGE_PASSWORD_URL = `${API_BASE_URL}mahila-registration/change-password/`;
@@ -151,7 +151,7 @@ export default function LoginPage() {
     <div className="registration-container">
       <div className="login-card">
         <div className="login-header">
-          <div className="login-logo"><img src={imageUrl('p4.jpeg')} alt="" /></div>
+          <div className="login-logo"><img src={Logo} alt="" /></div>
           <p className="login-kicker" lang="en">Applicant portal</p>
           <h1>आवेदक लॉगिन</h1>
           <p className="login-subtitle">अपने यूज़रनेम और पासवर्ड से लॉगिन करें।</p>
