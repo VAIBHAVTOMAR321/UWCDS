@@ -3,48 +3,15 @@ import SiteFooter from '../components/SiteFooter.jsx';
 import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import UserHeader from '../components/UserHeader.jsx';
 import UserLeftNav from '../components/UserLeftNav.jsx';
-import { API_BASE_URL } from '../services/apiConfig.js';
+import { requestWithSession } from '../services/authApi.js';
 import { getApplicationFileName, getBankDetailRows, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
 import './UserDashboardPage.css';
 import '../styles/application-preview.css';
 
 const CDPO_DROPDOWN_URL = 'https://mahadevaaya.com/wecdallaward/wecdallaward_backend/api/cdpo-dropdown/';
 
-const getCsrfToken = () => {
-  const cookie = document.cookie.split('; ').find((item) => item.startsWith('csrftoken='));
-  return cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : '';
-};
-
-async function requestApplicationApi(endpoint, method = 'GET', body = null, allowRefresh = true) {
-  const csrfToken = getCsrfToken();
-  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(!isFormData && body ? { 'Content-Type': 'application/json' } : {}),
-      ...(method !== 'GET' && csrfToken ? { 'X-CSRFToken': csrfToken } : {}),
-    },
-    ...(body ? { body: isFormData ? body : JSON.stringify(body) } : {}),
-  });
-
-  if (response.status === 401 && allowRefresh) {
-    const refreshResponse = await fetch(`${API_BASE_URL}refresh-token/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: csrfToken ? { 'X-CSRFToken': csrfToken } : {},
-    });
-    if (refreshResponse.ok) return requestApplicationApi(endpoint, method, body, false);
-  }
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.success === false) {
-    const error = new Error(data.message || data.detail || data.error || `${endpoint} request failed (${response.status}).`);
-    error.status = response.status;
-    throw error;
-  }
-  return data;
+function requestApplicationApi(endpoint, method = 'GET', body) {
+  return requestWithSession(endpoint, { method, body });
 }
 
 async function fetchCdpoDropdownOptions(params = {}) {

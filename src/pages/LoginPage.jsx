@@ -3,7 +3,7 @@ import SiteHeader from '../components/SiteHeader.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import SendOtp from '../components/SendOtp.jsx';
 import VerifyOtp from '../components/VerifyOtp.jsx';
 import { imageUrl } from '../utils/imageUrl.js';
@@ -15,8 +15,9 @@ const CHANGE_PASSWORD_URL = `${API_BASE_URL}mahila-registration/change-password/
 export default function LoginPage() {
   const { loginUser, loading } = useAuth();
   const navigate = useNavigate();
-  const [status, setStatus] = useState('');
-  const [isError, setIsError] = useState(false);
+  const location = useLocation();
+  const [status, setStatus] = useState(() => location.state?.sessionExpiredMessage || '');
+  const [isError, setIsError] = useState(() => Boolean(location.state?.sessionExpiredMessage));
 
   const [forgotStep, setForgotStep] = useState(null); // null | 'mobile' | 'otp' | 'password'
   const [forgotMobile, setForgotMobile] = useState('');

@@ -12,7 +12,7 @@ export default function HomePage() {
   <section className="reference-hero scheme-carousel" id="yojana" data-carousel="" data-interval="7000" aria-label="UWCDS की सात योजनाएँ">
     <div className="scheme-carousel-track">
       <article className="scheme-carousel-slide slide-active" data-slide="" aria-hidden="false">
-        <div className="reference-hero-photo" aria-hidden="true"><img src={imageUrl('p7.jpeg')} alt="" fetchPriority="high" /></div>
+        <div className="reference-hero-photo" aria-hidden="true"><img src={imageUrl('p7.jpeg')} alt="" fetchpriority="high" /></div>
         <div className="reference-container reference-hero-inner">
           <div className="reference-hero-copy">
             <p className="reference-hero-eyebrow">UWCDS · एकल महिला स्वरोजगार</p>

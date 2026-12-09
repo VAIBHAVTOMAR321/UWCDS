@@ -4,7 +4,7 @@ import { Container, Table, Button, Modal } from "react-bootstrap";
 import "../Secretary_login/SecretaryLeftnav.css";
 import SecretaryHeader from "./SecretaryHeader.jsx";
 import SecretaryLeftNav from "./SecretaryLeftNav.jsx";
-import { API_BASE_URL } from '../services/apiConfig.js';
+import { requestWithSession } from '../services/authApi.js';
 import { getApplicationFileName, getBankDetailRows, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
 import '../styles/application-preview.css';
 import SecretaryExcelExport from './SecretaryExcelExport.jsx';
@@ -132,11 +132,8 @@ const SecretaryDeatils2627 = () => {
     const loadRegistrations = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`${API_BASE_URL}director/mahila-registrations/`, {
-          headers: { Accept: 'application/json' },
-        });
-        const data = await response.json();
-        if (!response.ok || data.success !== true || !Array.isArray(data.data)) {
+        const data = await requestWithSession('director/mahila-registrations');
+        if (data.success !== true || !Array.isArray(data.data)) {
           throw new Error(data.message || data.detail || data.error || 'Failed to load registrations.');
         }
         if (data.success && data.data) {

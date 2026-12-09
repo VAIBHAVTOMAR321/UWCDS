@@ -4,7 +4,7 @@ import { Container } from "react-bootstrap";
 import "../Secretary_login/SecretaryLeftnav.css";
 import SecretaryHeader from "./SecretaryHeader.jsx";
 import SecretaryLeftNav from "./SecretaryLeftNav.jsx";
-import { API_BASE_URL } from '../services/apiConfig.js';
+import { requestWithSession } from '../services/authApi.js';
 
 const SCHEMES = [
   "उत्तराखंड महिला एवं बाल विकास समिति",
@@ -53,11 +53,11 @@ const SecretaryDashBoard = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}director/mahila-registrations/`);
-        const data = await response.json();
-        if (data.success && data.data) setRegistrations(data.data);
+        const data = await requestWithSession('director/mahila-registrations');
+        if (data.success === true && Array.isArray(data.data)) setRegistrations(data.data);
+        else throw new Error(data.message || 'Failed to load registrations.');
       } catch (e) {
-        console.error(e);
+        console.error('Failed to fetch registrations:', e);
       }
     };
     load();

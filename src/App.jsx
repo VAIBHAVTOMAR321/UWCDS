@@ -6,7 +6,9 @@ import {
   Route,
   Navigate,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
+import { useAuth } from "./context/AuthContext.jsx";
 
 import HomePage from "./pages/HomePage.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
@@ -33,10 +35,25 @@ import SecretaryDeatils2627 from "./Secretary_login/SecretaryDeatils2627.jsx";
 // Routes configuration
 const AppContent = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { sessionExpired, clearSessionExpired } = useAuth();
 
   React.useEffect(() => {
     initializePageInteractions();
   }, [location.pathname]);
+
+  React.useEffect(() => {
+    if (!sessionExpired) return;
+    const isApplicantDashboard = location.pathname.toLowerCase() === "/userdashboard";
+    const loginPath = sessionExpired.role === "user" || (!sessionExpired.role && isApplicantDashboard)
+      ? "/login"
+      : "/admin-login";
+    navigate(loginPath, {
+      replace: true,
+      state: { sessionExpiredMessage: sessionExpired.message },
+    });
+    clearSessionExpired();
+  }, [location.pathname, sessionExpired, clearSessionExpired, navigate]);
 
   const isLoginRoute = [
     "/login",
