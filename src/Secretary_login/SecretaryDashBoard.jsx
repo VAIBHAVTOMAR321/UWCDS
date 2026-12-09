@@ -4,7 +4,7 @@ import { Container } from "react-bootstrap";
 import "../Secretary_login/SecretaryLeftnav.css";
 import SecretaryHeader from "./SecretaryHeader.jsx";
 import SecretaryLeftNav from "./SecretaryLeftNav.jsx";
-import { useAuth } from "../context/AuthContext";
+import { API_BASE_URL } from '../services/apiConfig.js';
 
 const SCHEMES = [
   "उत्तराखंड महिला एवं बाल विकास समिति",
@@ -29,7 +29,6 @@ const SecretaryDashBoard = () => {
   const [isTablet, setIsTablet] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [registrations, setRegistrations] = useState([]);
-  const { fetchMahilaRegistrations } = useAuth();
 
   const counts = useMemo(() => {
     const map = {};
@@ -54,14 +53,15 @@ const SecretaryDashBoard = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        const response = await fetchMahilaRegistrations();
-        if (response.success && response.data) setRegistrations(response.data);
+        const response = await fetch(`${API_BASE_URL}director/mahila-registrations/`);
+        const data = await response.json();
+        if (data.success && data.data) setRegistrations(data.data);
       } catch (e) {
         console.error(e);
       }
     };
     load();
-  }, [fetchMahilaRegistrations]);
+  }, []);
 
   const toggleSidebar = () => setSidebarOpen((open) => !open);
 

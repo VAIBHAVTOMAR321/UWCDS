@@ -4,7 +4,7 @@ import { Container, Table, Button, Modal } from "react-bootstrap";
 import "../Secretary_login/SecretaryLeftnav.css";
 import SecretaryHeader from "./SecretaryHeader.jsx";
 import SecretaryLeftNav from "./SecretaryLeftNav.jsx";
-import { useAuth } from "../context/AuthContext";
+import { API_BASE_URL } from '../services/apiConfig.js';
 
 
 const SecretaryDeatils2627 = () => {
@@ -23,7 +23,6 @@ const SecretaryDeatils2627 = () => {
   const [loading, setLoading] = useState(true);
   const [selectedRegistration, setSelectedRegistration] = useState(null);
   const [showModal, setShowModal] = useState(false);
-  const { fetchMahilaRegistrations } = useAuth();
 
   const uniqueDistricts = useMemo(() => {
     const set = new Set();
@@ -56,10 +55,11 @@ const SecretaryDeatils2627 = () => {
     const loadRegistrations = async () => {
       try {
         setLoading(true);
-        const response = await fetchMahilaRegistrations();
-        if (response.success && response.data) {
-          setRegistrations(response.data);
-          setTotalCount(response.count || response.data.length);
+        const response = await fetch(`${API_BASE_URL}director/mahila-registrations/`);
+        const data = await response.json();
+        if (data.success && data.data) {
+          setRegistrations(data.data);
+          setTotalCount(data.count || data.data.length);
         }
       } catch (error) {
         console.error('Failed to fetch registrations:', error);
@@ -69,7 +69,7 @@ const SecretaryDeatils2627 = () => {
     };
 
     loadRegistrations();
-  }, [fetchMahilaRegistrations]);
+  }, []);
 
   const toggleSidebar = () => setSidebarOpen((open) => !open);
 
@@ -119,36 +119,32 @@ const SecretaryDeatils2627 = () => {
                   <h4>Mahila Registrations</h4>
                   <span className="badge bg-primary fs-6">Total: {filteredRegistrations.length}</span>
                 </div>
-                <div className="district-filter">
-                  <label className="form-label mb-2 d-block">Filter by District</label>
-                  <div className="district-tags d-flex flex-wrap gap-2">
-                    {uniqueDistricts.map((district) => (
-                      <button
-                        key={district}
-                        type="button"
-                        className={`btn btn-sm ${selectedDistricts.includes(district) ? 'btn-primary' : 'btn-outline-secondary'} btn-check-district`}
-                        onClick={() => {
-                          if (selectedDistricts.includes(district)) {
-                            setSelectedDistricts(selectedDistricts.filter((d) => d !== district));
-                          } else {
-                            setSelectedDistricts([...selectedDistricts, district]);
-                          }
-                        }}
-                      >
-                        {district}
-                      </button>
-                    ))}
+<div className="district-filter">
+                    <details>
+                      <summary className="btn btn-outline-secondary">Filter by District</summary>
+                      <div className="border rounded p-2 mt-1" style={{maxHeight:'200px',overflow:'auto'}}>
+                        {uniqueDistricts.map((district) => (
+                          <div key={district}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                className="form-check-input me-2"
+                                checked={selectedDistricts.includes(district)}
+                                onChange={() => {
+                                  if (selectedDistricts.includes(district)) {
+                                    setSelectedDistricts(selectedDistricts.filter((d) => d !== district));
+                                  } else {
+                                    setSelectedDistricts([...selectedDistricts, district]);
+                                  }
+                                }}
+                              />
+                              {district}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
                   </div>
-                  {selectedDistricts.length > 0 && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-danger mt-2"
-                      onClick={() => setSelectedDistricts([])}
-                    >
-                      Clear All
-                    </button>
-                  )}
-                </div>
               </div>
              
              {loading ? (
