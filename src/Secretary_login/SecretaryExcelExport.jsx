@@ -6,6 +6,8 @@ import './SecretaryExcelExport.css';
 
 const COLUMN_COUNT = 23;
 const REPORT_FONT = 'Kruti Dev 010';
+const LATIN_FONT = 'Arial';
+const ROTATED_HEADER_COLUMNS = new Set([6, 9, 10, 14, 15, 16, 17, 18, 19, 20, 21, 23]);
 const WORKBOOK_TITLE = 'जनपद स्तरीय समिति द्वारा संस्तुत मुख्यमंत्री एकल महिला स्वरोजगार योजना, देहरादून के लाभार्थियों की सूची का विवरण';
 const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -58,9 +60,43 @@ const SUB_HEADERS = [
 ];
 
 const columnWidths = [7, 23, 23, 19, 19, 18, 18, 14, 11, 23, 14, 22, 16, 20, 23, 20, 22, 16, 18, 22, 18, 16, 20];
+const totalColumnWidth = columnWidths.reduce((total, width) => total + width, 0);
+const isMergedHeaderColumn = (column) => GROUP_HEADERS.some(
+  (group) => group.from === column && group.to === column,
+);
+const shouldRotateHeaderCell = (rowNumber, column) => ROTATED_HEADER_COLUMNS.has(column)
+  && (rowNumber === 2 ? isMergedHeaderColumn(column) : !isMergedHeaderColumn(column));
 
 const asText = (value) => value === null || value === undefined ? '' : String(value).trim();
-const toKrutiText = (value) => typeof value === 'string' ? toKruti(value) : value;
+const isDevanagariLetterOrMark = (character) => /[\u0900-\u0963\u0971-\u097F]/.test(character);
+const toExcelText = (value, fontOptions = {}) => {
+  if (typeof value !== 'string' || value === '') return value;
+
+  const segments = [];
+  let currentText = '';
+  let currentIsHindi = null;
+  for (const character of value) {
+    const isHindi = isDevanagariLetterOrMark(character);
+    if (currentText && isHindi !== currentIsHindi) {
+      segments.push({ text: currentText, isHindi: currentIsHindi });
+      currentText = '';
+    }
+    currentText += character;
+    currentIsHindi = isHindi;
+  }
+  if (currentText) segments.push({ text: currentText, isHindi: currentIsHindi });
+
+  if (!segments.some((segment) => segment.isHindi)) return value;
+  return {
+    richText: segments.map(({ text, isHindi }) => ({
+      text: isHindi ? toKruti(text) : text,
+      font: {
+        ...fontOptions,
+        name: isHindi ? REPORT_FONT : LATIN_FONT,
+      },
+    })),
+  };
+};
 const asNumber = (value) => {
   if (value === null || value === undefined || value === '') return '';
   const parsed = Number(value);
@@ -186,8 +222,8 @@ function createWorkbook(rows) {
 
   worksheet.mergeCells(1, 1, 1, COLUMN_COUNT);
   const titleCell = worksheet.getCell(1, 1);
-  titleCell.value = toKruti(WORKBOOK_TITLE);
-  titleCell.font = { name: REPORT_FONT, size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+  titleCell.value = toExcelText(WORKBOOK_TITLE, { size: 15, bold: true, color: { argb: 'FFFFFFFF' } });
+  titleCell.font = { name: LATIN_FONT, size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3B68' } };
   worksheet.getRow(1).height = 42;
@@ -195,20 +231,26 @@ function createWorkbook(rows) {
   GROUP_HEADERS.forEach(({ title, from, to }) => {
     const range = from === to ? `${worksheet.getColumn(from).letter}2:${worksheet.getColumn(to).letter}3` : `${worksheet.getColumn(from).letter}2:${worksheet.getColumn(to).letter}2`;
     worksheet.mergeCells(range);
-    worksheet.getCell(2, from).value = toKruti(title);
+    worksheet.getCell(2, from).value = toExcelText(title, { size: 9, bold: true, color: { argb: 'FF20334F' } });
   });
   SUB_HEADERS.forEach((value, index) => {
     const column = index + 1;
     const merged = GROUP_HEADERS.some((group) => group.from === group.to && group.from === column);
-    if (!merged) worksheet.getCell(3, column).value = toKruti(value);
+    if (!merged) worksheet.getCell(3, column).value = toExcelText(value, { size: 9, bold: true, color: { argb: 'FF20334F' } });
   });
 
   [2, 3].forEach((rowNumber) => {
     const row = worksheet.getRow(rowNumber);
-    row.height = rowNumber === 2 ? 52 : 46;
-    row.eachCell({ includeEmpty: true }, (cell) => {
-      cell.font = { name: REPORT_FONT, size: 9, bold: true, color: { argb: 'FF20334F' } };
-      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    row.height = rowNumber === 2 ? 32 : 180;
+    row.eachCell({ includeEmpty: true }, (cell, columnNumber) => {
+      const rotateText = shouldRotateHeaderCell(rowNumber, columnNumber);
+      cell.font = { name: LATIN_FONT, size: 9, bold: true, color: { argb: 'FF20334F' } };
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: 'center',
+        wrapText: true,
+        textRotation: rotateText ? 90 : 0,
+      };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowNumber === 2 ? 'FFDCE6F2' : 'FFEAF0F7' } };
       applyCellBorder(cell);
     });
@@ -217,17 +259,17 @@ function createWorkbook(rows) {
   const numberRow = worksheet.addRow(Array.from({ length: COLUMN_COUNT }, (_, index) => index + 1));
   numberRow.height = 20;
   numberRow.eachCell((cell) => {
-    cell.font = { name: REPORT_FONT, size: 8, bold: true, color: { argb: 'FF46566C' } };
+    cell.font = { name: LATIN_FONT, size: 8, bold: true, color: { argb: 'FF46566C' } };
     cell.alignment = { vertical: 'middle', horizontal: 'center' };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F5F9' } };
     applyCellBorder(cell);
   });
 
   rows.forEach((values, index) => {
-    const row = worksheet.addRow(values.map(toKrutiText));
+    const row = worksheet.addRow(values.map((value) => toExcelText(value, { size: 9, color: { argb: 'FF202B3C' } })));
     row.height = 32;
     row.eachCell({ includeEmpty: true }, (cell, columnNumber) => {
-      cell.font = { name: REPORT_FONT, size: 9, color: { argb: 'FF202B3C' } };
+      cell.font = { name: LATIN_FONT, size: 9, color: { argb: 'FF202B3C' } };
       cell.alignment = {
         vertical: 'middle',
         horizontal: [1, 7, 8, 9, 11, 12, 13, 18, 19, 20, 21, 22].includes(columnNumber) ? 'center' : 'left',
@@ -256,11 +298,11 @@ function createWorkbook(rows) {
     worksheet.mergeCells(signatureStart, start, signatureStart, end);
     worksheet.mergeCells(signatureStart + 1, start, signatureStart + 1, end);
     const roleCell = worksheet.getCell(signatureStart, start);
-    roleCell.value = toKruti(title);
-    roleCell.font = { name: REPORT_FONT, size: 9, bold: true, color: { argb: 'FF35445B' } };
+    roleCell.value = toExcelText(title, { size: 9, bold: true, color: { argb: 'FF35445B' } });
+    roleCell.font = { name: LATIN_FONT, size: 9, bold: true, color: { argb: 'FF35445B' } };
     roleCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    worksheet.getCell(signatureStart + 1, start).value = toKruti('जनपद देहरादून');
-    worksheet.getCell(signatureStart + 1, start).font = { name: REPORT_FONT, size: 9, color: { argb: 'FF59677C' } };
+    worksheet.getCell(signatureStart + 1, start).value = toExcelText('जनपद देहरादून', { size: 9, color: { argb: 'FF59677C' } });
+    worksheet.getCell(signatureStart + 1, start).font = { name: LATIN_FONT, size: 9, color: { argb: 'FF59677C' } };
     worksheet.getCell(signatureStart + 1, start).alignment = { horizontal: 'center', vertical: 'middle' };
   });
   worksheet.getRow(signatureStart).height = 38;
@@ -315,6 +357,17 @@ export default function SecretaryExcelExport({ registrations = [] }) {
     }
   };
 
+  const openPdfPrintDialog = (download = false) => {
+    const previousTitle = document.title;
+    if (download) {
+      document.title = `Ekal-Mahila-Committee-Report-${new Date().toISOString().slice(0, 10)}`;
+    }
+    window.addEventListener('afterprint', () => {
+      document.title = previousTitle;
+    }, { once: true });
+    window.print();
+  };
+
   return (
     <>
       <Button
@@ -330,7 +383,14 @@ export default function SecretaryExcelExport({ registrations = [] }) {
         {exporting ? 'Excel तैयार हो रही है…' : 'Excel रिपोर्ट निर्यात करें'}
       </Button>
 
-      <Modal show={showPreview} onHide={() => setShowPreview(false)} size="xl" centered>
+      <Modal
+        show={showPreview}
+        onHide={() => setShowPreview(false)}
+        size="xl"
+        centered
+        className="committee-export-modal-root"
+        dialogClassName="committee-export-modal"
+      >
         <Modal.Header closeButton>
           <div>
             <Modal.Title>Excel रिपोर्ट का पूर्वावलोकन</Modal.Title>
@@ -342,11 +402,21 @@ export default function SecretaryExcelExport({ registrations = [] }) {
           <div className="committee-export-workbook-title">{WORKBOOK_TITLE}</div>
           <div className="committee-export-preview-wrap">
             <table className="committee-export-preview-table">
+              <colgroup>
+                {columnWidths.map((width, index) => (
+                  <col key={index} style={{ width: `${(width / totalColumnWidth) * 100}%` }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr>
                   {GROUP_HEADERS.map(({ title, from, to }) => (
-                    <th key={`${title}-${from}`} colSpan={to - from + 1} rowSpan={from === to ? 2 : 1}>
-                      {title}
+                    <th
+                      key={`${title}-${from}`}
+                      colSpan={to - from + 1}
+                      rowSpan={from === to ? 2 : 1}
+                      className={from === to && ROTATED_HEADER_COLUMNS.has(from) ? 'committee-export-rotated-header' : ''}
+                    >
+                      <span>{title}</span>
                     </th>
                   ))}
                 </tr>
@@ -355,7 +425,14 @@ export default function SecretaryExcelExport({ registrations = [] }) {
                     const column = index + 1;
                     return GROUP_HEADERS.some((group) => group.from === group.to && group.from === column)
                       ? null
-                      : <th key={`${column}-${title}`}>{title}</th>;
+                      : (
+                        <th
+                          key={`${column}-${title}`}
+                          className={ROTATED_HEADER_COLUMNS.has(column) ? 'committee-export-rotated-header' : ''}
+                        >
+                          <span>{title}</span>
+                        </th>
+                      );
                   })}
                 </tr>
                 <tr className="committee-export-column-numbers">
@@ -375,6 +452,15 @@ export default function SecretaryExcelExport({ registrations = [] }) {
           </div>
         </Modal.Body>
         <Modal.Footer>
+          <div className="committee-export-pdf-note">
+            PDF डाउनलोड के लिए प्रिंट विंडो में “Save as PDF” चुनें।
+          </div>
+          <Button variant="outline-primary" onClick={() => openPdfPrintDialog()}>
+            PDF देखें
+          </Button>
+          <Button variant="outline-danger" onClick={() => openPdfPrintDialog(true)}>
+            PDF डाउनलोड करें
+          </Button>
           <Button variant="outline-secondary" onClick={() => setShowPreview(false)}>बंद करें</Button>
           <Button variant="success" onClick={downloadWorkbook} disabled={exporting || rows.length === 0}>
             {exporting ? 'डाउनलोड तैयार हो रहा है…' : 'Excel डाउनलोड करें'}
