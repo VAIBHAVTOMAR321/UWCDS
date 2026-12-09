@@ -167,7 +167,7 @@ export default function LoginPage() {
               <div className="login-actions"> <button className="btn btn-primary" type="submit" disabled={loading}><i className="fa-solid fa-right-to-bracket" aria-hidden="true"></i> {loading ? 'लॉगिन हो रहा है…' : 'लॉगिन'}</button> </div>
               <div className={`submission-message${isError ? ' error' : ''}`} role="status" aria-live="polite" hidden={!status}>{status}</div>
             </form>
-            <div className="login-links"> <a className="text-link" href="/registration">रजिस्टर</a> <span aria-hidden="true">|</span> <button type="button" className="text-link btn-like" onClick={() => setForgotStep('mobile')}>Forgot Password</button> <span aria-hidden="true">|</span> <a className="text-link" href="/">मुखपृष्ठ पर वापस जाएं</a> </div>
+            <div className="login-links"> <a className="text-link" href="/cmekalmahilayojana/registration">रजिस्टर</a> <span aria-hidden="true">|</span> <button type="button" className="text-link btn-like" onClick={() => setForgotStep('mobile')}>Forgot Password</button> <span aria-hidden="true">|</span> <a className="text-link" href="/cmekalmahilayojana/">मुखपृष्ठ पर वापस जाएं</a> </div>
           </>
         )}
 
@@ -277,7 +277,7 @@ export default function LoginPage() {
         <div className="sidebar-card sidebar-card-tint">
           <h3><i className="fa-solid fa-user-plus" aria-hidden="true"></i> पहली बार आए हैं?</h3>
           <p>आवेदन शुरू करने के लिए पहले पंजीकरण करें।</p>
-          <a href="/registration">पंजीकरण पृष्ठ पर जाएं</a>
+          <a href="/cmekalmahilayojana/registration">पंजीकरण पृष्ठ पर जाएं</a>
         </div>
       </aside>
     </div>

@@ -69,6 +69,11 @@ const STEP_FIELDS = {
   step3: ['photo', 'domicileProof', 'birthProof', 'categoryProof', 'incomeProof', 'pensionProof', 'noDoubleBenefitProof', 'bankPassbookFile', 'declarantName', 'signatureName'],
   step4: ['businessName', 'businessDistrict', 'businessBlock', 'businessLocality', 'workplaceType', 'annualRent', 'projectCost', 'supportAmount', 'contribution', 'contributionSource', 'bankLoanDetails', 'linkedBankAccountDetails', 'contributionAccountDetails', 'bankDetailAccountHolder', 'bankDetailBankName', 'bankDetailBranch', 'bankDetailIfsc', 'materialDescription1', 'materialCost1', 'materialDescription2', 'materialCost2', 'materialDescription3', 'materialCost3', 'materialDescription4', 'materialCost4', 'otherMaterial', 'otherMaterialCost'],
 };
+const API_FIELD_NAMES = {
+  permanentAddressProof: 'perman_add_proof',
+  certificateIssueDate: 'certifi_issue_date',
+};
+const EDITABLE_AFTER_FINAL_SUBMIT = ['permanentAddressProof', 'certificateIssueDate'];
 const STEP4_BANK_DETAIL_FIELDS = [
   'bankDetailAccountHolder',
   'bankDetailBankName',
@@ -82,7 +87,8 @@ const SUPPORT_RATE = 0.75;
 const CERTIFICATE_ISSUE_DATE_MIN = '2025-07-01';
 const CERTIFICATE_ISSUE_DATE_MAX = '2026-07-01';
 
-const toApiFieldName = (name) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+const toLegacyApiFieldName = (name) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+const toApiFieldName = (name) => API_FIELD_NAMES[name] || toLegacyApiFieldName(name);
 const yesNoToBoolean = (value) => value === 'हाँ' || value === 'Yes' || value === true;
 const booleanToYesNo = (value) => value === true ? 'हाँ' : value === false ? 'नहीं' : '';
 const normalizeStatus = (status) => typeof status === 'string'
@@ -359,7 +365,8 @@ export default function UserDashboardPage() {
     };
     const getRecordValue = (record, name) => {
       if (record[name] !== undefined) return record[name];
-      return record[toApiFieldName(name)];
+      if (record[toApiFieldName(name)] !== undefined) return record[toApiFieldName(name)];
+      return record[toLegacyApiFieldName(name)];
     };
     const updateStepCompletion = (step, record) => {
       if (!record || !Object.prototype.hasOwnProperty.call(record, 'status')) return;
@@ -793,7 +800,9 @@ export default function UserDashboardPage() {
     const lockApplicationSteps = () => {
       setIsFinalSubmitted(true);
       [mainForm, businessForm].forEach((form) => {
-        form?.querySelectorAll('input, select, textarea, button').forEach((field) => { field.disabled = true; });
+        form?.querySelectorAll('input, select, textarea, button').forEach((field) => {
+          field.disabled = !EDITABLE_AFTER_FINAL_SUBMIT.includes(field.name);
+        });
       });
     };
     const submitMain = async (event) => {

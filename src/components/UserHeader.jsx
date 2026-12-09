@@ -9,7 +9,7 @@ export default function UserHeader() {
     if (!window.confirm('क्या आप लॉग आउट करना चाहते हैं?')) return;
     try {
       await logout();
-      window.location.assign('/login');
+      window.location.assign('/cmekalmahilayojana/login');
     } catch (error) {
       window.alert(error.message || 'लॉग आउट नहीं हो सका। कृपया फिर से प्रयास करें।');
     }
