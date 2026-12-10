@@ -44,7 +44,7 @@ import { useAuth } from "../context/AuthContext";
 
 
 
-const SecretaryLeftNav = ({ sidebarOpen, setSidebarOpen, isMobile, isTablet }) => {
+const DirectoredLeftnav = ({ sidebarOpen, setSidebarOpen, isMobile, isTablet }) => {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -79,7 +79,7 @@ const menuItems = [
     submenu: [
      {
   label: "एकल महिला स्वरोजगार योजना 2026-27",
-  path: "/DirectoredDetails2627",
+  path: "/DirectoredDeatils2627",
   icon: <FaPlusSquare />,
 },
 {
@@ -279,4 +279,4 @@ const menuItems = [
   );
 };
 
-export default SecretaryLeftNav;
+export default DirectoredLeftnav;
