@@ -4,9 +4,11 @@ import { Container } from "react-bootstrap";
 import "../Secretary_login/SecretaryLeftnav.css";
 
 import { requestWithSession } from '../services/authApi.js';
+import { useApplicationSessionCount } from '../hooks/useApplicationSessionCount.js';
+import ITcellHeader from "./ITcellHeader.jsx";
+import ITcellLeftnav from "./ITcellLeftnav.jsx";
 
-
-
+const EKAL_MAHILA_SCHEME = "मुख्यमंत्री एकल महिला स्वरोजगार योजना";
 
 const SCHEMES = [
   "उत्तराखंड महिला एवं बाल विकास समिति",
@@ -31,6 +33,14 @@ const ITcellDashBoard = () => {
   const [isTablet, setIsTablet] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [registrations, setRegistrations] = useState([]);
+  const {
+    sessions,
+    selectedSession,
+    setSelectedSession,
+    count: ekalMahilaCount,
+    loading: sessionCountLoading,
+    error: sessionCountError,
+  } = useApplicationSessionCount('director-session-count');
 
   const counts = useMemo(() => {
     const map = {};
@@ -69,7 +79,7 @@ const ITcellDashBoard = () => {
 
   return (
     <div className="dashboard-container">
-      <DPOLeftnav
+      <ITcellLeftnav
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
         isMobile={isMobile}
@@ -83,13 +93,30 @@ const ITcellDashBoard = () => {
         />
         <div className="dashboard-content">
           <Container fluid className="dashboard-box">
+            <div className="d-flex justify-content-end align-items-center gap-2 mb-3">
+              <label htmlFor="application-session" className="mb-0">Session</label>
+              <select
+                id="application-session"
+                className="form-select"
+                value={selectedSession}
+                onChange={(event) => setSelectedSession(event.target.value)}
+                style={{ maxWidth: '180px' }}
+              >
+                {sessions.map((session) => <option key={session} value={session}>{session}</option>)}
+              </select>
+            </div>
+            {sessionCountError && <p className="text-danger" role="alert">{sessionCountError}</p>}
             <div className="row g-3">
               {SCHEMES.map((name) => (
                 <div className="col-12 col-sm-6 col-lg-3" key={name}>
                   <div className="card h-100">
                     <div className="card-body">
                       <h6 className="card-title">{name}</h6>
-                      <p className="card-text fs-4 fw-bold mb-0">{counts[name]}</p>
+                      <p className="card-text fs-4 fw-bold mb-0">
+                        {name === EKAL_MAHILA_SCHEME
+                          ? sessionCountLoading ? '…' : sessionCountError ? '—' : ekalMahilaCount
+                          : counts[name]}
+                      </p>
                     </div>
                   </div>
                 </div>

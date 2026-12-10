@@ -39,13 +39,17 @@ async function request(path, {
   csrf = false,
   retryAfterRefresh = false,
 } = {}) {
-  const normalizedPath = path.replace(/^\/+|\/+$/g, '');
+  const queryIndex = path.indexOf('?');
+  const pathName = queryIndex === -1 ? path : path.slice(0, queryIndex);
+  const query = queryIndex === -1 ? '' : path.slice(queryIndex);
+  const normalizedPath = pathName.replace(/^\/+|\/+$/g, '');
+  const requestUrl = `${API_BASE_URL}${normalizedPath}/${query}`;
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const headers = { Accept: 'application/json' };
   if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
   if (csrf) headers['X-CSRFToken'] = getCsrfToken();
 
-  const response = await fetch(`${API_BASE_URL}${normalizedPath}/`, {
+  const response = await fetch(requestUrl, {
     method,
     credentials: 'include',
     headers,

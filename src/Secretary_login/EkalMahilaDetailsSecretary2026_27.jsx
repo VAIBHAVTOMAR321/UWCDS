@@ -6,6 +6,7 @@ import SecretaryHeader from "./SecretaryHeader.jsx";
 import SecretaryLeftNav from "./SecretaryLeftNav.jsx";
 import { requestWithSession } from '../services/authApi.js';
 import { getApplicationFileName, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
+import { getSelectedApplicationSession } from '../utils/applicationSession.js';
 import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
@@ -28,6 +29,7 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
   const [isTablet, setIsTablet] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [registrations, setRegistrations] = useState([]);
+  const [selectedSession] = useState(getSelectedApplicationSession);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -71,7 +73,9 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
     const loadRegistrations = async () => {
       try {
         setLoading(true);
-        const data = await requestWithSession('director/mahila-registrations');
+        const data = await requestWithSession(
+          `director/mahila-registrations?session=${encodeURIComponent(selectedSession)}`,
+        );
         if (data.success !== true || !Array.isArray(data.data)) {
           throw new Error(data.message || data.detail || data.error || 'Failed to load registrations.');
         }
@@ -88,7 +92,7 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
     };
 
     loadRegistrations();
-  }, []);
+  }, [selectedSession]);
 
   const toggleSidebar = () => setSidebarOpen((open) => !open);
 
