@@ -33,6 +33,8 @@ import DirectoredDashBoard from "./director_login/DirectoredDashBoard.jsx";
 import SocietyDashBoard from "./society_login/SocietyDashBoard.jsx";
 import DPODetails2027 from "./dpo_login/DPODetails2027.jsx";
 import DirectoredDeatils2627 from "./director_login/DirectoredDeatils2627.jsx";
+import ITcellDashBoard from "./itcell_login/ITcellDashBoard.jsx";
+import ITcellDeatils2027 from "./itcell_login/ITcellDeatils2027.jsx";
 
 // import "bootstrap/dist/css/bootstrap.min.css";
 
@@ -88,6 +90,8 @@ const AppContent = () => {
       <Route path="/SocietyDashBoard" element={<SocietyDashBoard />} />
       <Route path="/DPODetails2027" element={<DPODetails2027 />} />
       <Route path="/DirectoredDeatils2627" element={<DirectoredDeatils2627 />} />
+      <Route path="/ITcellDashBoard" element={<ITcellDashBoard />} />
+      <Route path="/ITcellDeatils2027" element={<ITcellDeatils2027 />} />
 
       {/* Scheme Routes */}
       <Route
