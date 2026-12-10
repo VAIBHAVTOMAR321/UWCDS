@@ -1,8 +1,22 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Container } from "react-bootstrap";
+
+import "../Secretary_login/SecretaryLeftnav.css";
+
+import { requestWithSession } from '../services/authApi.js';
 import DPOLeftnav from "./DPOLeftnav.jsx";
 import DPOHeader from "./DPOHeader.jsx";
-import "./dpoleftnav.css";
+
+const SCHEMES = [
+  "उत्तराखंड महिला एवं बाल विकास समिति",
+  "उत्तराखंड महिला समेकित विकास योजना",
+  "मुख्यमंत्री महिला सतत आजीविका योजना",
+  "मेरी सहेली सैनेटरी नैपकिन योजना",
+  "आंगनवाड़ी कल्याण कोष",
+  "बाल कल्याण निधि (किशोरी बालिका प्रोत्साहन योजना)",
+  "मुख्यमंत्री महिला एवं बाल बहुमुखी निधि",
+  "मुख्यमंत्री एकल महिला स्वरोजगार योजना",
+];
 
 const DPODashBoard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -15,6 +29,16 @@ const DPODashBoard = () => {
   const [isMobile, setIsMobile] = useState(false);
   const [isTablet, setIsTablet] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [registrations, setRegistrations] = useState([]);
+
+  const counts = useMemo(() => {
+    const map = {};
+    SCHEMES.forEach((s) => (map[s] = 0));
+    registrations.forEach((r) => {
+      if (r.scheme_name && map[r.scheme_name] !== undefined) map[r.scheme_name] += 1;
+    });
+    return map;
+  }, [registrations]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -22,15 +46,27 @@ const DPODashBoard = () => {
       setIsMobile(width < 768);
       setIsTablet(width >= 768 && width < 1024);
     };
-    
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const data = await requestWithSession('director/mahila-registrations');
+        if (data.success === true && Array.isArray(data.data)) setRegistrations(data.data);
+        else throw new Error(data.message || 'Failed to load registrations.');
+      } catch (e) {
+        console.error('Failed to fetch registrations:', e);
+      }
+    };
+    load();
+  }, []);
+
   const toggleSidebar = () => setSidebarOpen((open) => !open);
 
-   return (
+  return (
     <div className="dashboard-container">
       <DPOLeftnav
         sidebarOpen={sidebarOpen}
@@ -46,13 +82,22 @@ const DPODashBoard = () => {
         />
         <div className="dashboard-content">
           <Container fluid className="dashboard-box">
-           hello
-           </Container>
-         </div>
-       </div>
-
-     
-     </div>
+            <div className="row g-3">
+              {SCHEMES.map((name) => (
+                <div className="col-12 col-sm-6 col-lg-3" key={name}>
+                  <div className="card h-100">
+                    <div className="card-body">
+                      <h6 className="card-title">{name}</h6>
+                      <p className="card-text fs-4 fw-bold mb-0">{counts[name]}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Container>
+        </div>
+      </div>
+    </div>
   );
 };
 

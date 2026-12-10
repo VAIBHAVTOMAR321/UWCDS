@@ -29,6 +29,8 @@ import { initializePageInteractions } from "./utils/pageInteractions.js";
 import DPODashBoard from "./dpo_login/DPODashBoard.jsx";
 import SecretaryDashBoard from "./Secretary_login/SecretaryDashBoard.jsx";
 import SecretaryDeatils2627 from "./Secretary_login/SecretaryDeatils2627.jsx";
+import DirectoredDashBoard from "./director_login/DirectoredDashBoard.jsx";
+import SocietyDashBoard from "./society_login/SocietyDashBoard.jsx";
 
 // import "bootstrap/dist/css/bootstrap.min.css";
 
@@ -79,7 +81,9 @@ const AppContent = () => {
       <Route path="/userdashboard" element={<UserDashboardPage />} />
       <Route path="/DPODashBoard" element={<DPODashBoard />} />
       <Route path="/SecretaryDashBoard" element={<SecretaryDashBoard />} />
+      <Route path="/DirectoredDashBoard" element={<DirectoredDashBoard />} />
       <Route path="/SecretaryDeatils2627" element={<SecretaryDeatils2627 />} />
+      <Route path="/SocietyDashBoard" element={<SocietyDashBoard />} />
 
       {/* Scheme Routes */}
       <Route

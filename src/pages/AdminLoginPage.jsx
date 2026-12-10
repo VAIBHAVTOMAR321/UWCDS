@@ -54,6 +54,10 @@ export default function AdminLoginPage() {
           navigate('/SecretaryDashBoard', { replace: true });
         } else if (authenticatedUser.role === 'dpo') {
           navigate('/DPODashBoard', { replace: true });
+        } else if (authenticatedUser.role === 'director') {
+          navigate('/DirectoredDashBoard', { replace: true });
+        } else if (authenticatedUser.role === 'society') {
+          navigate('/SocietyDashBoard', { replace: true });
         }
       } catch (error) {
         setIsError(true);
@@ -68,6 +72,10 @@ export default function AdminLoginPage() {
       await login(formData.get('username').trim(), formData.get('password'), selectedRole);
       setStatus('Login successful.');
       form.reset();
+      if (selectedRole === 'it-cell') {
+        // TODO: Add IT Cell dashboard route when available
+        navigate('/DPODashBoard', { replace: true }); // Temporary redirect
+      }
     } catch (error) {
       setIsError(true);
       setStatus(error.message || 'Unable to sign in. Please try again.');
