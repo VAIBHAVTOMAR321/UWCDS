@@ -116,7 +116,7 @@ const menuItems = [
               <div className="logo">
                
                 <FaGraduationCap className="header-logo" aria-label="Gyan Dhara" />
-                Secretary Dashboard
+                Director Dashboard
               </div>
             </div>
           ) : (
