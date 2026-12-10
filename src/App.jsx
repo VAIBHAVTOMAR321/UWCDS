@@ -31,6 +31,7 @@ import SecretaryDashBoard from "./Secretary_login/SecretaryDashBoard.jsx";
 import SecretaryDeatils2627 from "./Secretary_login/SecretaryDeatils2627.jsx";
 import DirectoredDashBoard from "./director_login/DirectoredDashBoard.jsx";
 import SocietyDashBoard from "./society_login/SocietyDashBoard.jsx";
+import DPODetails2027 from "./dpo_login/DPODetails2027.jsx";
 
 // import "bootstrap/dist/css/bootstrap.min.css";
 
@@ -84,6 +85,7 @@ const AppContent = () => {
       <Route path="/DirectoredDashBoard" element={<DirectoredDashBoard />} />
       <Route path="/SecretaryDeatils2627" element={<SecretaryDeatils2627 />} />
       <Route path="/SocietyDashBoard" element={<SocietyDashBoard />} />
+      <Route path="/DPODetails2027" element={<DPODetails2027 />} />
 
       {/* Scheme Routes */}
       <Route
