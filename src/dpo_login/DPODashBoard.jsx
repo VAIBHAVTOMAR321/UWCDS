@@ -5,6 +5,7 @@ import "../Secretary_login/SecretaryLeftnav.css";
 
 import { requestWithSession } from '../services/authApi.js';
 import DPOHeader from "./DPOHeader.jsx";
+import DPOLeftnav from "./DPOLeftnav.jsx";
 
 
 
