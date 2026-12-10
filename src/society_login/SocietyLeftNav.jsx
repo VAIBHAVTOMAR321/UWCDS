@@ -66,8 +66,8 @@ const SocietyLeftNav = ({ sidebarOpen, setSidebarOpen, isMobile, isTablet }) => 
 const menuItems = [
    {
     icon: <FaBook />,
-    label: "Dashbord",
-    path: "/DashBord",
+    label: "Dashboard",
+    path: "/Dashboard",
     active: true,
   },
   {

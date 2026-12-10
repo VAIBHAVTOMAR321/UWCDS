@@ -66,7 +66,7 @@ const ITcellLeftnav = ({ sidebarOpen, setSidebarOpen, isMobile, isTablet }) => {
 const menuItems = [
    {
     icon: <FaBook />,
-    label: "Dashbord",
+    label: "Dashboard",
     path: "/ITcellDashBoard",
     active: true,
   },

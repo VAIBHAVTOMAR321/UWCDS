@@ -20,7 +20,12 @@ import {
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { imageUrl } from "../utils/imageUrl.js";
 
+const HEADER_PROFILE = {
+  image: imageUrl('p3.png'),
+  name: 'श्री चन्द्रेश कुमार यादव (आई.ए.एस.)',
+};
 
 // 1. Accept searchTerm and setSearchTerm as props
 function SecretaryHeader({ toggleSidebar, searchTerm, setSearchTerm }) {
@@ -54,22 +59,13 @@ function SecretaryHeader({ toggleSidebar, searchTerm, setSearchTerm }) {
 
   const [unreadCount, setUnreadCount] = useState(2);
   
-  // State for user details - matching UserProfile
-  const [userDetails, setUserDetails] = useState({
-    full_name: "",
-    profile_picture: null,
-  });
-   // State for loading and error handling
-   const [isLoading, setIsLoading] = useState(true);
    const [error, setError] = useState(null);
    const [imageError, setImageError] = useState(false);
 
    // Fetch user profile on mount (matching UserProfile)
 
 
-    const getDisplayName = () => {
-      return userDetails.full_name ||"Admin";
-    };
+  const getDisplayName = () => HEADER_PROFILE.name;
 
   // Function to fetch user data with auth handling
 
@@ -85,19 +81,12 @@ function SecretaryHeader({ toggleSidebar, searchTerm, setSearchTerm }) {
   };
   
    // Get user photo URL
-   const getUserPhotoUrl = () => {
-     const profilePicture = userDetails.profile_picture;
-     if (profilePicture && !imageError) {
-       return profilePicture;
-     }
-     return null;
-   };
+  const getUserPhotoUrl = () => imageError ? null : HEADER_PROFILE.image;
   
   // Handle image loading error
-  const handleImageError = (e) => {
-    console.error('Error loading profile image:', e);
+  const handleImageError = (event) => {
+    console.error('Error loading profile image:', event.currentTarget.src);
     setImageError(true);
-    e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(getDisplayName())}&background=0d6efd&color=fff&size=40`;
   };
   
   // Handle logout
@@ -167,12 +156,12 @@ function SecretaryHeader({ toggleSidebar, searchTerm, setSearchTerm }) {
         className="user-avatar"
         onError={handleImageError}
         style={{ width: 40, height: 40, objectFit: "cover", border: "2px solid #e5e7eb" }}
-        alt="User"
+        alt={HEADER_PROFILE.name}
       />
     ) : (
       <FaUserCircle style={{ fontSize: 40, color: "#6366f1" }} />
     )}
-    <span style={{ fontWeight: 600, color: "#1e293b" }}>
+    <span className="header-staff-name" title={HEADER_PROFILE.name} style={{ fontWeight: 600, color: "#1e293b" }}>
       {getDisplayName()}
     </span>
   </Dropdown.Toggle>

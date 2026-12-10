@@ -68,7 +68,7 @@ function ITcellHeader({ toggleSidebar, searchTerm, setSearchTerm }) {
 
 
     const getDisplayName = () => {
-      return userDetails.full_name ||"Admin";
+      return userDetails.full_name ||"It Cell";
     };
 
   // Function to fetch user data with auth handling

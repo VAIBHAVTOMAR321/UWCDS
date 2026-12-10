@@ -33,16 +33,25 @@ import {
   FaInfoCircle,
   FaBullseye,
   FaTasks,
-  FaGraduationCap,
   FaClipboardList
 } from "react-icons/fa";
 
 
 import "../dpo_login/dpoleftnav.css";
 import { useAuth } from "../context/AuthContext";
+import { imageUrl } from "../utils/imageUrl.js";
 
 
 
+const SIDEBAR_PROFILE = {
+  image: imageUrl('p3.png'),
+  imageAlt: 'श्री चन्द्रेश कुमार यादव, सचिव',
+  name: 'श्री चन्द्रेश कुमार यादव (आई.ए.एस.)',
+  designations: [
+    'सचिव, महिला सशक्तीकरण एवं बाल विकास विभाग',
+    'अध्यक्ष, प्रबंध कार्यकारिणी'
+  ],
+};
 
 const SecretaryLeftNav = ({ sidebarOpen, setSidebarOpen, isMobile, isTablet }) => {
   const { logout } = useAuth();
@@ -66,7 +75,7 @@ const SecretaryLeftNav = ({ sidebarOpen, setSidebarOpen, isMobile, isTablet }) =
 const menuItems = [
    {
     icon: <FaBook />,
-    label: "Dashbord",
+    label: "Dashboard",
     path: "/SecretaryDashBoard",
     active: true,
   },
@@ -111,19 +120,17 @@ const menuItems = [
         className={`user-Left ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}
       >
         <div className="sidebar-header">
-          {sidebarOpen ? (
-            <div className="logo-container">
-              <div className="logo">
-               
-                <FaGraduationCap className="header-logo" aria-label="Gyan Dhara" />
-                Secretary Dashboard
+          <div className={`sidebar-profile ${sidebarOpen ? 'sidebar-profile-expanded' : 'sidebar-profile-collapsed'}`}>
+            <img className="sidebar-profile-avatar" src={SIDEBAR_PROFILE.image} alt={SIDEBAR_PROFILE.imageAlt} />
+            {sidebarOpen && (
+              <div className="sidebar-profile-copy">
+                <h2 className="sidebar-profile-name">{SIDEBAR_PROFILE.name}</h2>
+                {SIDEBAR_PROFILE.designations.map((designation) => (
+                  <p className="sidebar-profile-designation" key={designation}>{designation}</p>
+                ))}
               </div>
-            </div>
-          ) : (
-            <div className="logo-container logo-collapsed">
-              <FaGraduationCap className="header-logo" aria-label="Gyan Dhara" />
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         <Nav className="sidebar-nav flex-column">

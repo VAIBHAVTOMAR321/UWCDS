@@ -68,7 +68,7 @@ function DPOHeader({ toggleSidebar, searchTerm, setSearchTerm }) {
 
 
     const getDisplayName = () => {
-      return userDetails.full_name ||"Admin";
+      return userDetails.full_name ||"DPO";
     };
 
   // Function to fetch user data with auth handling
