@@ -25,6 +25,26 @@
   justify-content: space-between;
   gap: 16px;
 }
+.application-preview-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.application-preview-download {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #3156a0;
+  font-weight: 650;
+  cursor: pointer;
+}
+.application-preview-download:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
 .application-preview-header .section-kicker {
   margin: 0 0 4px;
   color: #5366a4;
@@ -290,28 +310,6 @@
   }
 }
 @media print {
-  .application-preview-backdrop {
-    position: static;
-    display: block;
-    padding: 0;
-    background: #fff;
-  }
-  .application-preview-modal {
-    width: 100%;
-    max-height: none;
-    overflow: visible;
-    padding: 0;
-    box-shadow: none;
-  }
-  .application-preview-header,
-  .application-preview-close,
-  .application-preview-confirm,
-  .application-preview-actions {
-    display: none !important;
-  }
-  .application-preview-sections {
-    overflow: visible;
-  }
   .application-preview-sheet {
     box-shadow: none;
   }

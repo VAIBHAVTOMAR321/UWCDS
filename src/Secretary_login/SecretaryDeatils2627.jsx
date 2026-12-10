@@ -6,6 +6,7 @@ import SecretaryHeader from "./SecretaryHeader.jsx";
 import SecretaryLeftNav from "./SecretaryLeftNav.jsx";
 import { requestWithSession } from '../services/authApi.js';
 import { getApplicationFileName, getBankDetailRows, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
+import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
 import SecretaryExcelExport from './SecretaryExcelExport.jsx';
 
@@ -398,9 +399,18 @@ const SecretaryDeatils2627 = () => {
          </div>
        </div>
 
-       <Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered dialogClassName="application-preview-secretary">
+       <Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered className="application-preview-print-modal" dialogClassName="application-preview-secretary">
          <Modal.Header closeButton>
            <Modal.Title>आवेदन का विवरण - {selectedRegistration?.mahila_name || 'N/A'}</Modal.Title>
+           <Button
+             variant="primary"
+             className="application-preview-download"
+             onClick={(event) => printApplicationPreview(event.currentTarget.closest('.application-preview-print-modal'))
+               .catch((error) => window.alert(error.message))}
+             disabled={!selectedRegistration}
+           >
+             डाउनलोड करें
+           </Button>
          </Modal.Header>
          <Modal.Body>
            {selectedRegistration && (

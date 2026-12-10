@@ -5,6 +5,7 @@ import UserHeader from '../components/UserHeader.jsx';
 import UserLeftNav from '../components/UserLeftNav.jsx';
 import { requestWithSession } from '../services/authApi.js';
 import { getApplicationFileName, getBankDetailRows, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
+import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import './UserDashboardPage.css';
 import '../styles/application-preview.css';
 
@@ -1409,16 +1410,27 @@ export default function UserDashboardPage() {
                 <h2 id="application-preview-title">आवेदन का पूर्वावलोकन</h2>
                 <p>{isFinalSubmitted ? 'आपके आवेदन में दर्ज सभी विवरण।' : 'अंतिम जमा करने से पहले सभी विवरण जाँच लें।'}</p>
               </div>
-              <button
-                type="button"
-                className="application-preview-close"
-                aria-label="पूर्वावलोकन बंद करें"
-                onClick={() => {
-                  previewConfirmedRef.current = false;
-                  setPreviewConfirmed(false);
-                  setIsPreviewOpen(false);
-                }}
-              >×</button>
+              <div className="application-preview-header-actions">
+                <button
+                  type="button"
+                  className="application-preview-download"
+                  onClick={(event) => printApplicationPreview(event.currentTarget.closest('.application-preview-backdrop'))
+                    .catch((error) => window.alert(error.message))}
+                  disabled={isFinalSubmitted && (finalizedPreviewLoading || Boolean(finalizedPreviewError))}
+                >
+                  डाउनलोड करें
+                </button>
+                <button
+                  type="button"
+                  className="application-preview-close"
+                  aria-label="पूर्वावलोकन बंद करें"
+                  onClick={() => {
+                    previewConfirmedRef.current = false;
+                    setPreviewConfirmed(false);
+                    setIsPreviewOpen(false);
+                  }}
+                >×</button>
+              </div>
             </header>
             <div className="application-preview-sections">
               {isFinalSubmitted && finalizedPreviewLoading ? (
