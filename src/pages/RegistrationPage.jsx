@@ -14,6 +14,11 @@ const API_URL = `${API_BASE_URL}register/`;
 // Fixed scheme name
 const SCHEME_NAME = "मुख्यमंत्री एकल महिला स्वरोजगार योजना";
 
+const getCurrentSession = (date = new Date()) => {
+  const startYear = date.getMonth() >= 3 ? date.getFullYear() : date.getFullYear() - 1;
+  return `${startYear}-${String(startYear + 1).slice(-2)}`;
+};
+
 const calculateAge = (dateOfBirth, today = new Date()) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) return null;
   const [year, month, day] = dateOfBirth.split("-").map(Number);
@@ -109,6 +114,7 @@ const RegistrationPage = () => {
     adhar_no: "",
     district: "",
   });
+  const [session, setSession] = useState(getCurrentSession);
   const [dateOfBirth, setDateOfBirth] = useState("");
 
   const [password, setPassword] = useState("");
@@ -128,6 +134,17 @@ const RegistrationPage = () => {
   const isApplicantAgeEligible = Boolean(
     applicantAge && applicantAge.years >= 21 && applicantAge.years <= 50
   );
+
+  useEffect(() => {
+    const now = new Date();
+    const nextSessionStartYear = now.getMonth() >= 3 ? now.getFullYear() + 1 : now.getFullYear();
+    const nextSessionStart = new Date(nextSessionStartYear, 3, 1);
+    const timeout = window.setTimeout(
+      () => setSession(getCurrentSession()),
+      Math.max(0, nextSessionStart.getTime() - now.getTime()) + 1000,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [session]);
 
   // Fetch districts from API on mount
   useEffect(() => {
@@ -324,6 +341,7 @@ const RegistrationPage = () => {
         adhar_no: formData.adhar_no,
         district: formData.district,
         scheme_name: SCHEME_NAME,
+        session,
         password,
       };
 
@@ -688,6 +706,22 @@ const RegistrationPage = () => {
                       type="text"
                       id="scheme_name"
                       value={SCHEME_NAME}
+                      readOnly
+                      disabled
+                    />
+                  </div>
+
+                  {/* Session */}
+                  <div className="field">
+                    <label htmlFor="session">
+                      Session
+                    </label>
+
+                    <input
+                      type="text"
+                      id="session"
+                      name="session"
+                      value={session}
                       readOnly
                       disabled
                     />
