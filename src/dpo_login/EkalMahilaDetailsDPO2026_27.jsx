@@ -9,17 +9,16 @@ import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicati
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
 
-
+import DPOLeftnav from "./DPOLeftnav.jsx";
+import DPOHeader from "./DPOHeader.jsx";
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
-import ITcellLeftnav from "./ITcellLeftnav.jsx";
-import ITcellHeader from "./ITcellHeader.jsx";
 
 const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
 const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
-const ITcellDeatils2027 = () => {
+const EkalMahilaDetailsDPO2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
       const width = window.innerWidth;
@@ -74,7 +73,7 @@ const ITcellDeatils2027 = () => {
     const loadRegistrations = async () => {
       try {
         setLoading(true);
-        const data = await requestWithSession('director/mahila-registrations');
+        const data = await requestWithSession('mahila-registration/dpo-list');
         if (data.success !== true || !Array.isArray(data.data)) {
           throw new Error(data.message || data.detail || data.error || 'Failed to load registrations.');
         }
@@ -190,14 +189,14 @@ const ITcellDeatils2027 = () => {
 
    return (
      <div className="dashboard-container">
-       <ITcellLeftnav
+       <DPOLeftnav
          sidebarOpen={sidebarOpen}
          setSidebarOpen={setSidebarOpen}
          isMobile={isMobile}
          isTablet={isTablet}
        />
        <div className="main-content-dash">
-         <ITcellHeader
+         <DPOHeader
            toggleSidebar={toggleSidebar}
            searchTerm={searchTerm}
            setSearchTerm={setSearchTerm}
@@ -372,4 +371,4 @@ const ITcellDeatils2027 = () => {
    );
  };
 
-export default ITcellDeatils2027;
+export default EkalMahilaDetailsDPO2026_27;

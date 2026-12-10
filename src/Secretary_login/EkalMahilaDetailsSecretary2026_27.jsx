@@ -2,23 +2,21 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Container, Table, Button, Modal } from "react-bootstrap";
 
 import "../Secretary_login/SecretaryLeftnav.css";
-
+import SecretaryHeader from "./SecretaryHeader.jsx";
+import SecretaryLeftNav from "./SecretaryLeftNav.jsx";
 import { requestWithSession } from '../services/authApi.js';
 import { getApplicationFileName, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
 import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
-
-import DPOLeftnav from "./DPOLeftnav.jsx";
-import DPOHeader from "./DPOHeader.jsx";
-import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
+import SecretaryExcelExport from './SecretaryExcelExport.jsx';
 
 const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
 const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
-const DPODetails2027 = () => {
+const EkalMahilaDetailsSecretary2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
       const width = window.innerWidth;
@@ -73,7 +71,7 @@ const DPODetails2027 = () => {
     const loadRegistrations = async () => {
       try {
         setLoading(true);
-        const data = await requestWithSession('mahila-registration/dpo-list');
+        const data = await requestWithSession('director/mahila-registrations');
         if (data.success !== true || !Array.isArray(data.data)) {
           throw new Error(data.message || data.detail || data.error || 'Failed to load registrations.');
         }
@@ -189,14 +187,14 @@ const DPODetails2027 = () => {
 
    return (
      <div className="dashboard-container">
-       <DPOLeftnav
+       <SecretaryLeftNav
          sidebarOpen={sidebarOpen}
          setSidebarOpen={setSidebarOpen}
          isMobile={isMobile}
          isTablet={isTablet}
        />
        <div className="main-content-dash">
-         <DPOHeader
+         <SecretaryHeader
            toggleSidebar={toggleSidebar}
            searchTerm={searchTerm}
            setSearchTerm={setSearchTerm}
@@ -371,4 +369,4 @@ const DPODetails2027 = () => {
    );
  };
 
-export default DPODetails2027;
+export default EkalMahilaDetailsSecretary2026_27;

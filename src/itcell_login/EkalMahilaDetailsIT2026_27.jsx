@@ -8,19 +8,18 @@ import { getApplicationFileName, resolveApplicationFileUrl } from '../utils/appl
 import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
-import DirectoredHeader from "./DirectoredHeader.jsx";
-import DirectoredLeftnav from "./DirectoredLeftnav.jsx";
+
+
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
-
-
-
+import ITcellLeftnav from "./ITcellLeftnav.jsx";
+import ITcellHeader from "./ITcellHeader.jsx";
 
 const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
 const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
-const DirectoredDeatils2627 = () => {
+const EkalMahilaDetailsIT2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
       const width = window.innerWidth;
@@ -191,14 +190,14 @@ const DirectoredDeatils2627 = () => {
 
    return (
      <div className="dashboard-container">
-       <DirectoredLeftnav
+       <ITcellLeftnav
          sidebarOpen={sidebarOpen}
          setSidebarOpen={setSidebarOpen}
          isMobile={isMobile}
          isTablet={isTablet}
        />
        <div className="main-content-dash">
-         <DirectoredHeader
+         <ITcellHeader
            toggleSidebar={toggleSidebar}
            searchTerm={searchTerm}
            setSearchTerm={setSearchTerm}
@@ -373,4 +372,4 @@ const DirectoredDeatils2627 = () => {
    );
  };
 
-export default DirectoredDeatils2627;
+export default EkalMahilaDetailsIT2026_27;

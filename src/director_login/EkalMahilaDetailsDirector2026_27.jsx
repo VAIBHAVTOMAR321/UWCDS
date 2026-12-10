@@ -2,21 +2,25 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Container, Table, Button, Modal } from "react-bootstrap";
 
 import "../Secretary_login/SecretaryLeftnav.css";
-import SecretaryHeader from "./SecretaryHeader.jsx";
-import SecretaryLeftNav from "./SecretaryLeftNav.jsx";
+
 import { requestWithSession } from '../services/authApi.js';
 import { getApplicationFileName, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
 import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
-import SecretaryExcelExport from './SecretaryExcelExport.jsx';
+import DirectoredHeader from "./DirectoredHeader.jsx";
+import DirectoredLeftnav from "./DirectoredLeftnav.jsx";
+import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
+
+
+
 
 const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
 const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
-const SecretaryDeatils2627 = () => {
+const EkalMahilaDetailsDirector2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
       const width = window.innerWidth;
@@ -187,14 +191,14 @@ const SecretaryDeatils2627 = () => {
 
    return (
      <div className="dashboard-container">
-       <SecretaryLeftNav
+       <DirectoredLeftnav
          sidebarOpen={sidebarOpen}
          setSidebarOpen={setSidebarOpen}
          isMobile={isMobile}
          isTablet={isTablet}
        />
        <div className="main-content-dash">
-         <SecretaryHeader
+         <DirectoredHeader
            toggleSidebar={toggleSidebar}
            searchTerm={searchTerm}
            setSearchTerm={setSearchTerm}
@@ -369,4 +373,4 @@ const SecretaryDeatils2627 = () => {
    );
  };
 
-export default SecretaryDeatils2627;
+export default EkalMahilaDetailsDirector2026_27;

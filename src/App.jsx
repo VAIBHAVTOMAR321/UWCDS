@@ -28,13 +28,13 @@ import WomenChildFundPage from "./pages/WomenChildFundPage.jsx";
 import { initializePageInteractions } from "./utils/pageInteractions.js";
 import DPODashBoard from "./dpo_login/DPODashBoard.jsx";
 import SecretaryDashBoard from "./Secretary_login/SecretaryDashBoard.jsx";
-import SecretaryDeatils2627 from "./Secretary_login/SecretaryDeatils2627.jsx";
+import EkalMahilaDetailsSecretary2026_27 from "./Secretary_login/EkalMahilaDetailsSecretary2026_27.jsx";
 import DirectoredDashBoard from "./director_login/DirectoredDashBoard.jsx";
 import SocietyDashBoard from "./society_login/SocietyDashBoard.jsx";
-import DPODetails2027 from "./dpo_login/DPODetails2027.jsx";
-import DirectoredDeatils2627 from "./director_login/DirectoredDeatils2627.jsx";
+import EkalMahilaDetailsDPO2026_27 from "./dpo_login/EkalMahilaDetailsDPO2026_27.jsx";
+import EkalMahilaDetailsDirector2026_27 from "./director_login/EkalMahilaDetailsDirector2026_27.jsx";
 import ITcellDashBoard from "./itcell_login/ITcellDashBoard.jsx";
-import ITcellDeatils2027 from "./itcell_login/ITcellDeatils2027.jsx";
+import EkalMahilaDetailsIT2026_27 from "./itcell_login/EkalMahilaDetailsIT2026_27.jsx";
 
 // import "bootstrap/dist/css/bootstrap.min.css";
 
@@ -86,12 +86,12 @@ const AppContent = () => {
       <Route path="/DPODashBoard" element={<DPODashBoard />} />
       <Route path="/SecretaryDashBoard" element={<SecretaryDashBoard />} />
       <Route path="/DirectoredDashBoard" element={<DirectoredDashBoard />} />
-      <Route path="/SecretaryDeatils2627" element={<SecretaryDeatils2627 />} />
+      <Route path="/EkalMahilaDetailsSecretary2026_27" element={<EkalMahilaDetailsSecretary2026_27 />} />
       <Route path="/SocietyDashBoard" element={<SocietyDashBoard />} />
-      <Route path="/DPODetails2027" element={<DPODetails2027 />} />
-      <Route path="/DirectoredDeatils2627" element={<DirectoredDeatils2627 />} />
+      <Route path="/EkalMahilaDetailsDPO2026_27" element={<EkalMahilaDetailsDPO2026_27 />} />
+      <Route path="/EkalMahilaDetailsDirector2026_27" element={<EkalMahilaDetailsDirector2026_27 />} />
       <Route path="/ITcellDashBoard" element={<ITcellDashBoard />} />
-      <Route path="/ITcellDeatils2027" element={<ITcellDeatils2027 />} />
+      <Route path="/EkalMahilaDetailsIT2026_27" element={<EkalMahilaDetailsIT2026_27 />} />
 
       {/* Scheme Routes */}
       <Route

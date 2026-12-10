@@ -79,7 +79,7 @@ const menuItems = [
     submenu: [
      {
   label: "एकल महिला स्वरोजगार योजना 2026-27",
-  path: "/DirectoredDeatils2627",
+  path: "/EkalMahilaDetailsDirector2026_27",
   icon: <FaPlusSquare />,
 },
 {
