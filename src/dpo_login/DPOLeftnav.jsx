@@ -67,7 +67,7 @@ const menuItems = [
    {
     icon: <FaBook />,
     label: "Dashbord",
-    path: "/DirectoredDashBoard",
+    path: "/DPODashBoard",
     active: true,
   },
  
@@ -79,7 +79,7 @@ const menuItems = [
     submenu: [
      {
   label: "एकल महिला स्वरोजगार योजना 2026-27",
-  path: "/DirectoredDetails2627",
+  path: "/DPODetails2627",
   icon: <FaPlusSquare />,
 },
 {
