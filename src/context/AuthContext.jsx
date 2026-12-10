@@ -54,6 +54,13 @@ export function AuthProvider({ children }) {
     let restoredRole = expectedRole;
     setLoading(true);
     try {
+      const currentRoute = window.location.pathname
+        .replace(/\/+$/, '')
+        .split('/')
+        .pop()
+        ?.toLowerCase();
+      if (!expectedRole && ['login', 'admin-login'].includes(currentRoute)) return null;
+
       let authenticatedUser;
       if (expectedRole) {
         await refreshSession();

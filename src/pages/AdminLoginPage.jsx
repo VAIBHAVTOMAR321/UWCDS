@@ -291,7 +291,7 @@ export default function AdminLoginPage() {
                       </div>
                     </fieldset>
                     {usesOtpLogin ? (
-                      <>
+                      <React.Fragment key="otp-login">
                         <label className="field">
                           <span>Mobile number</span>
                           <input
@@ -360,9 +360,9 @@ export default function AdminLoginPage() {
                         <p className="admin-login-notice">
                           An OTP will be sent to your registered mobile number.
                         </p>
-                      </>
+                      </React.Fragment>
                     ) : (
-                      <>
+                      <React.Fragment key="password-login">
                         <label className="field">
                           <span>Mobile / Username</span>
                           <input
@@ -389,7 +389,7 @@ export default function AdminLoginPage() {
                           IT Cell sign-in uses a password and a secure HTTP
                           cookie session.
                         </p>
-                      </>
+                      </React.Fragment>
                     )}
                     {user && (
                       <p className="admin-login-notice">
