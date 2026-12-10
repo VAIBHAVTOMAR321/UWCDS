@@ -2,8 +2,9 @@
 import { useAuth } from '../context/AuthContext.jsx';
 import Logo  from "../assets/images/p4.jpeg"
 
-export default function UserHeader() {
+export default function UserHeader({ applicantName = '' }) {
   const { logout } = useAuth();
+  const displayName = applicantName.trim() || 'आवेदक पोर्टल';
 
   async function handleLogout() {
     if (!window.confirm('क्या आप लॉग आउट करना चाहते हैं?')) return;
@@ -32,7 +33,7 @@ Uttarakhand Women & Child Development Society</span>
           <i className="fa-solid fa-user"></i>
         </span>
         <div>
-          <strong>आवेदक पोर्टल</strong>
+          <strong>{displayName}</strong>
           <small>मुख्यमंत्री एकल महिला स्वरोजगार योजना</small>
         </div>
         <button className="user-dashboard-logout" type="button" onClick={handleLogout}>

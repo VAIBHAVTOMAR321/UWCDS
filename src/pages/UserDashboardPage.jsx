@@ -108,6 +108,7 @@ const previewValue = (value) => {
 export default function UserDashboardPage() {
   const applicationFormRef = useRef(null);
   const registrationIdRef = useRef(null);
+  const [applicantName, setApplicantName] = useState('');
   const [registrationMessage, setRegistrationMessage] = useState('पंजीकरण विवरण लोड हो रहा है…');
   const [registrationError, setRegistrationError] = useState(false);
   const [maskedAadhaar, setMaskedAadhaar] = useState('');
@@ -911,6 +912,7 @@ export default function UserDashboardPage() {
           setRegistrationMessage('कोई पंजीकरण विवरण नहीं मिला।');
           return;
         }
+        setApplicantName(typeof registration.mahila_name === 'string' ? registration.mahila_name.trim() : '');
         const district = typeof registration.district === 'string' ? registration.district : '';
         const districtLabel = district
           ? DISTRICT_LABELS[district.trim().toLowerCase()] || district
@@ -1102,7 +1104,7 @@ export default function UserDashboardPage() {
 
   return (
     <div className="registration-page user-dashboard-page">
-       <ContactAccessibilityBar /> <UserHeader />
+       <ContactAccessibilityBar /> <UserHeader applicantName={applicantName} />
   <div className="user-dashboard-shell">
     <UserLeftNav />
     <main className="user-dashboard-main" id="main-content">
