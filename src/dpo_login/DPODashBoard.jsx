@@ -56,7 +56,7 @@ const DPODashBoard = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        const data = await requestWithSession('director/mahila-registrations');
+        const data = await requestWithSession('mahila-registration/dpo-list');
         if (data.success === true && Array.isArray(data.data)) setRegistrations(data.data);
         else throw new Error(data.message || 'Failed to load registrations.');
       } catch (e) {

@@ -4,7 +4,8 @@ import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import UserHeader from '../components/UserHeader.jsx';
 import UserLeftNav from '../components/UserLeftNav.jsx';
 import { requestWithSession } from '../services/authApi.js';
-import { getApplicationFileName, getBankDetailRows, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
+import { getApplicationFileName, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
+import { getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import './UserDashboardPage.css';
 import '../styles/application-preview.css';
@@ -95,69 +96,7 @@ const DISTRICT_LABELS = {
   uttarkashi: 'उत्तरकाशी',
 };
 
-const PREVIEW_STEP_SECTIONS = [
-  ['application_step_1', 'व्यक्तिगत जानकारी'],
-  ['application_step_2', 'पात्रता, आय, व्यवसाय एवं परियोजना'],
-  ['application_step_3', 'दस्तावेज एवं घोषणा'],
-  ['application_step_4', 'व्यवसाय विवरण सम्बन्धी प्रपत्र'],
-];
-const PREVIEW_FIELD_LABELS = {
-  id: 'पंजीकरण संख्या',
-  unique_id: 'यूज़र आईडी',
-  mahila_name: 'महिला का नाम',
-  mobile: 'मोबाइल नम्बर',
-  email: 'ईमेल',
-  adhar_no: 'आधार कार्ड संख्या',
-  district: 'जनपद',
-  scheme_name: 'योजना',
-  guardian_name: 'पिता / पति का नाम',
-  mother_name: 'माता का नाम',
-  village_ward: 'ग्राम / वार्ड',
-  development_project: 'बाल विकास परियोजना',
-  birth_date: 'जन्म तिथि',
-  family_income: 'पारिवारिक आय',
-  certifi_issue_date: 'प्रमाण-पत्र जारी दिनांक',
-  perman_add_proof: 'स्थायी निवास प्रमाण-पत्र संख्या',
-  pension_details: 'पेंशन का विवरण',
-  application_project_cost: 'प्रस्तावित परियोजना लागत',
-  application_support_amount: 'मांगी गई सहयोग राशि',
-  application_contribution_source: 'अंशदान का माध्यम',
-  business_name: 'व्यवसाय का नाम',
-  business_district: 'व्यवसाय जनपद',
-  business_block: 'विकासखण्ड / तहसील',
-  business_locality: 'ग्राम / मोहल्ला / तोक',
-  workplace_type: 'कार्यस्थल का प्रकार',
-  project_cost: 'परियोजना लागत',
-  support_amount: 'सहयोग राशि',
-  contribution: 'लाभार्थी का अंशदान',
-  contribution_source: 'अंशदान का स्रोत',
-  bank_details: 'बैंक विवरण',
-  bank_detail_account_holder: 'खाताधारक का नाम',
-  bank_detail_bank_name: 'बैंक का नाम',
-  bank_detail_branch: 'बैंक शाखा का नाम',
-  bank_detail_ifsc: 'IFSC कोड',
-  account_holder_name: 'खाताधारक का नाम',
-  bank_name: 'बैंक का नाम',
-  branch_name: 'बैंक शाखा का नाम',
-  ifsc_code: 'IFSC कोड',
-  photo: 'स्वप्रमाणित फोटो',
-  domicile_proof: 'स्थायी निवास प्रमाण',
-  birth_proof: 'जन्म तिथि प्रमाण',
-  category_proof: 'श्रेणी प्रमाण',
-  income_proof: 'आय प्रमाण',
-  pension_proof: 'पेंशन प्रमाण',
-  bank_passbook_file: 'बैंक पासबुक / वेतन विवरण',
-  no_double_benefit_proof: 'दोहरा लाभ स्वघोषणा प्रमाण',
-  declarant_name: 'घोषणाकर्ता का नाम',
-  signature_name: 'हस्ताक्षर का नाम',
-};
-const DOCUMENT_PREVIEW_FIELDS = new Set([
-  'photo', 'domicile_proof', 'birth_proof', 'category_proof',
-  'income_proof', 'pension_proof', 'bank_passbook_file', 'no_double_benefit_proof',
-]);
 const isPreviewImage = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
-const previewLabel = (name) => PREVIEW_FIELD_LABELS[name]
-  || name.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 const previewValue = (value) => {
   if (value === null || value === undefined || value === '') return '';
   if (typeof value === 'boolean') return value ? 'हाँ' : 'नहीं';
@@ -228,31 +167,6 @@ export default function UserDashboardPage() {
   const openPreview = () => {
     setIsPreviewOpen(true);
     if (isFinalSubmitted) loadFinalizedPreview();
-  };
-
-  const buildFinalizedPreviewSections = (record) => {
-    const applicantFields = ['adhar_no'];
-    const applicantRows = applicantFields
-      .filter((name) => record[name] !== null && record[name] !== undefined && record[name] !== '')
-      .map((name) => ({ label: previewLabel(name), value: previewValue(record[name]) }));
-    if (record.user?.email) {
-      applicantRows.push({ label: previewLabel('email'), value: record.user.email });
-    }
-    return [
-      { title: 'आवेदक का विवरण', rows: applicantRows },
-      ...PREVIEW_STEP_SECTIONS.map(([key, title]) => {
-        const step = record[key] || {};
-        const rows = Object.entries(step).flatMap(([name, value]) => {
-          if (['id', 'user', 'registration', 'created_at', 'updated_at', 'status'].includes(name)) return [];
-          if (name === 'bank_details') {
-            return getBankDetailRows(value).map(({ label, value: bankValue }) => ({ label, value: bankValue }));
-          }
-          if (value === null || value === '') return [];
-          return [{ label: previewLabel(name), value, file: DOCUMENT_PREVIEW_FIELDS.has(name) }];
-        });
-        return { title, rows };
-      }),
-    ];
   };
 
   useEffect(() => {
@@ -1473,7 +1387,7 @@ export default function UserDashboardPage() {
                     </div>
                   </header>
                   {(isFinalSubmitted
-                    ? (finalizedPreview ? buildFinalizedPreviewSections(finalizedPreview) : [])
+                    ? (finalizedPreview ? getApplicationPreviewSections(finalizedPreview) : [])
                     : buildPreviewSections()
                   ).map(({ title, rows }, index) => (
                     <section className="application-preview-group" key={title}>

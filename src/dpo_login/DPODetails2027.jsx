@@ -4,7 +4,8 @@ import { Container, Table, Button, Modal } from "react-bootstrap";
 import "../Secretary_login/SecretaryLeftnav.css";
 
 import { requestWithSession } from '../services/authApi.js';
-import { getApplicationFileName, getBankDetailRows, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
+import { getApplicationFileName, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
+import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
 
@@ -12,71 +13,8 @@ import DPOLeftnav from "./DPOLeftnav.jsx";
 import DPOHeader from "./DPOHeader.jsx";
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
 
-const FIELD_LABELS = {
-  mahila_name: 'Mahila Name',
-  mobile: 'Mobile',
-  adhar_no: 'Aadhaar Number',
-  scheme_name: 'Scheme',
-  guardian_name: 'Guardian Name',
-  mother_name: 'Mother Name',
-  village_ward: 'Village / Ward',
-  development_project: 'Development Project',
-  birth_date: 'Birth Date',
-  family_income: 'Family Income',
-  pension_details: 'Pension Details',
-  perman_add_proof: 'Permanent Address Proof Number',
-  certifi_issue_date: 'Certificate Issue Date',
-  other_department_funds: 'Other Department Funds',
-  other_department_name: 'Other Department Name',
-  other_department_amount: 'Other Department Amount',
-  no_double_benefit_declaration: 'No Double Benefit Declaration',
-  application_project_cost: 'Application Project Cost',
-  application_support_amount: 'Application Support Amount',
-  application_contribution_source: 'Application Contribution Source',
-  domicile_proof: 'Domicile Proof',
-  birth_proof: 'Birth Proof',
-  category_proof: 'Category Proof',
-  income_proof: 'Income Proof',
-  pension_proof: 'Pension Proof',
-  bank_passbook_file: 'Bank Passbook',
-  no_double_benefit_proof: 'No Double Benefit Proof',
-  declarant_name: 'Declarant Name',
-  signature_name: 'Signature Name',
-  business_name: 'Business Name',
-  business_district: 'Business District',
-  business_block: 'Business Block',
-  business_locality: 'Business Locality',
-  workplace_type: 'Workplace Type',
-  annual_rent: 'Annual Rent',
-  project_cost: 'Project Cost',
-  support_amount: 'Support Amount',
-  contribution: 'Contribution',
-  contribution_source: 'Contribution Source',
-  bank_loan_details: 'Bank Loan Details',
-  linked_bank_account_details: 'Linked Bank Account Details',
-  contribution_account_details: 'Contribution Account Details',
-  bank_detail_account_holder: 'खाताधारक का नाम',
-  bank_detail_bank_name: 'बैंक का नाम',
-  bank_detail_branch: 'बैंक शाखा का नाम',
-  bank_detail_ifsc: 'IFSC कोड',
-  account_holder_name: 'खाताधारक का नाम',
-  bank_name: 'बैंक का नाम',
-  branch_name: 'बैंक शाखा का नाम',
-  ifsc_code: 'IFSC कोड',
-};
-const DOCUMENT_FIELDS = [
-  'photo', 'domicile_proof', 'birth_proof', 'category_proof',
-  'income_proof', 'pension_proof', 'bank_passbook_file', 'no_double_benefit_proof',
-];
 const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
-const formatLabel = (name) => FIELD_LABELS[name] || name.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-const formatValue = (value) => {
-  if (value === null || value === undefined || value === '') return '-';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (Array.isArray(value) || typeof value === 'object') return JSON.stringify(value, null, 2);
-  return String(value);
-};
 const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
@@ -135,7 +73,7 @@ const DPODetails2027 = () => {
     const loadRegistrations = async () => {
       try {
         setLoading(true);
-        const data = await requestWithSession('director/mahila-registrations');
+        const data = await requestWithSession('mahila-registration/dpo-list');
         if (data.success !== true || !Array.isArray(data.data)) {
           throw new Error(data.message || data.detail || data.error || 'Failed to load registrations.');
         }
@@ -189,7 +127,7 @@ const DPODetails2027 = () => {
       <div className="application-preview-file">
         <a href={url} target="_blank" rel="noopener noreferrer">{getApplicationFileName(path)}</a>
         {isImageFile(path) && (
-          <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${formatLabel(field)}`}>
+          <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${getApplicationPreviewLabel(field)} खोलें`}>
             <img
               src={url}
               alt={getApplicationFileName(path)}
@@ -202,36 +140,22 @@ const DPODetails2027 = () => {
     );
   };
 
-  const renderSection = (title, record, step3 = false) => {
-    if (!record || typeof record !== 'object') return null;
-    const rows = Object.entries(record).filter(([key, value]) =>
-      !['status', 'created_at', 'updated_at', 'bank_details'].includes(key)
-      && value !== null
-      && value !== ''
-    );
-    const bankDetailRows = getBankDetailRows(record.bank_details);
-    if (!rows.length && !bankDetailRows.length) return null;
+  const renderSection = ({ title, rows }, index) => {
     return (
       <section className="application-preview-group" key={title}>
-        <h3>{title}</h3>
-        <div className="application-preview-grid">
-          {rows.map(([key, value]) => (
+        <h3><span>{String(index + 1).padStart(2, '0')}</span>{title}</h3>
+        {rows.length ? <div className="application-preview-grid">
+          {rows.map(({ key, label, value, file }) => (
             <div className="application-preview-item" key={`${title}-${key}`}>
-              <span className="application-preview-item-label">{formatLabel(key)}</span>
+              <span className="application-preview-item-label">{label}</span>
               <div className="application-preview-item-value">
-              {step3 && DOCUMENT_FIELDS.includes(key) && typeof value === 'string'
+              {file && typeof value === 'string'
                 ? renderDocument(key, value)
-                : formatValue(value)}
+                : formatApplicationPreviewValue(value)}
               </div>
             </div>
           ))}
-          {bankDetailRows.map(({ label, value }) => (
-            <div className="application-preview-item" key={`${title}-${label}`}>
-              <span className="application-preview-item-label">{label}</span>
-              <div className="application-preview-item-value">{formatValue(value)}</div>
-            </div>
-          ))}
-        </div>
+        </div> : <p className="application-preview-empty">इस चरण में कोई विवरण दर्ज नहीं है।</p>}
       </section>
     );
   };
@@ -420,7 +344,7 @@ const DPODetails2027 = () => {
                <header className="application-preview-hero">
                  <div className="application-preview-photo">{renderApplicantPhoto(selectedRegistration)}</div>
                  <div className="application-preview-identity">
-                   <p className="section-kicker">आवेदन पत्र · सचिवालय दृश्य</p>
+                   <p className="section-kicker">आवेदन पत्र · पूर्वावलोकन</p>
                    <h3>{selectedRegistration.mahila_name || selectedRegistration.user?.username || 'आवेदक का नाम'}</h3>
                    <p>{selectedRegistration.scheme_name || 'मुख्यमंत्री एकल महिला स्वरोजगार योजना'}</p>
                    <p>{[
@@ -428,35 +352,14 @@ const DPODetails2027 = () => {
                      selectedRegistration.district,
                    ].filter(Boolean).join(' · ')}</p>
                    <div className="application-preview-identity-badges">
-                     <span className="application-preview-number">पंजीकरण संख्या: {formatValue(selectedRegistration.id)}</span>
+                     <span className="application-preview-number">पंजीकरण संख्या: {formatApplicationPreviewValue(selectedRegistration.id)}</span>
                      {selectedRegistration.user?.unique_id && (
                        <span className="application-preview-number">यूज़र आईडी: {selectedRegistration.user.unique_id}</span>
                      )}
                    </div>
                  </div>
                </header>
-               <section className="application-preview-group">
-                 <h3><span>01</span>आवेदक एवं पंजीकरण विवरण</h3>
-                 <div className="application-preview-grid">
-                   {[
-                     ['लॉगिन आईडी', selectedRegistration.login],
-                     ['यूज़र रिकॉर्ड आईडी', selectedRegistration.user?.id],
-                     ['यूज़र नाम', selectedRegistration.user?.username],
-                     ['ईमेल', selectedRegistration.user?.email],
-                     ['भूमिका', selectedRegistration.user?.role],
-                     ['जनपद', selectedRegistration.district],
-                   ].map(([label, value]) => (
-                     <div className="application-preview-item" key={label}>
-                       <span className="application-preview-item-label">{label}</span>
-                       <div className="application-preview-item-value">{formatValue(value)}</div>
-                     </div>
-                   ))}
-                 </div>
-               </section>
-               {renderSection('02 · व्यक्तिगत जानकारी', selectedRegistration.application_step_1)}
-               {renderSection('03 · पात्रता, आय एवं व्यवसाय', selectedRegistration.application_step_2)}
-               {renderSection('04 · दस्तावेज एवं घोषणा', selectedRegistration.application_step_3, true)}
-               {renderSection('05 · व्यवसाय एवं परियोजना विवरण', selectedRegistration.application_step_4)}
+               {getApplicationPreviewSections(selectedRegistration).map(renderSection)}
              </article>
            )}
          </Modal.Body>
