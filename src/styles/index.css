@@ -2671,6 +2671,15 @@ img { max-width: 100%; height: auto; display: block; }
     .home-updates-card.has-duplicate .home-updates-list[aria-hidden="true"] { display: none; }
     .home-updates-toggle { display: none; }
 }
+.registration-nav-row{
+padding: 0 6px;
+}
+.registration-nav-row small{
+font-size: 16px !important;
+}
+.registration-nav-row strong{
+font-size: 13px !important;
+}
 .scheme-detail-option-grid,
 .scheme-detail-checklist {
     display: grid;

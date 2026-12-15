@@ -1,6 +1,6 @@
 ﻿import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import Logo from "../assets/images/p4.jpeg"
+import Logo from "../assets/images/p4.jpeg";
 
 export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
