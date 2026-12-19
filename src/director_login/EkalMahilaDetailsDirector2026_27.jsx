@@ -2,64 +2,129 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Container, Table, Button, Modal } from "react-bootstrap";
 
 import "../Secretary_login/SecretaryLeftnav.css";
+import "./EkalMahilaDetailsDirector2026_27.css";
 
-import { requestWithSession } from '../services/authApi.js';
-import { getApplicationFileName, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
-import { getSelectedApplicationSession } from '../utils/applicationSession.js';
-import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
-import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
-import '../styles/application-preview.css';
+import { requestWithSession } from "../services/authApi.js";
+import {
+  getApplicationFileName,
+  resolveApplicationFileUrl,
+} from "../utils/applicationDisplay.js";
+import { getSelectedApplicationSession } from "../utils/applicationSession.js";
+import {
+  formatApplicationPreviewValue,
+  getApplicationPreviewLabel,
+  getApplicationPreviewSections,
+} from "../utils/applicationPreviewData.js";
+import { printApplicationPreview } from "../utils/applicationPreviewPrint.js";
+import "../styles/application-preview.css";
 import DirectoredHeader from "./DirectoredHeader.jsx";
 import DirectoredLeftnav from "./DirectoredLeftnav.jsx";
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
 
-
-
-
-const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
-const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
-const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
+const isImageFile = (path) =>
+  /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path || "");
+const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path || "");
+const normalizeDistrict = (district) =>
+  String(district || "").trim().replace(/\s+/g, " ");
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
+const normalizeStatus = (value) => String(value || "").trim().toLowerCase();
+const isFormComplete = (registration) => {
+  const status = normalizeStatus(
+    registration?.application_step_4?.status ||
+      registration?.application_step_3?.status ||
+      registration?.application_step_2?.status ||
+      registration?.application_step_1?.status ||
+      registration?.form_status ||
+      registration?.status
+  );
+  return status === "complete" || status === "completed";
+};
+
+const displayValue = (value) => {
+  if (value === null || value === undefined || String(value).trim() === "") return "-";
+  return value;
+};
+
 const EkalMahilaDetailsDirector2026_27 = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const width = window.innerWidth;
-      return width >= 1024;
-    }
-    return true;
-  });
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+  );
   const [isMobile, setIsMobile] = useState(false);
   const [isTablet, setIsTablet] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [registrations, setRegistrations] = useState([]);
   const [selectedSession] = useState(getSelectedApplicationSession);
-  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const [loadError, setLoadError] = useState("");
   const [selectedRegistration, setSelectedRegistration] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [selectedDistricts, setSelectedDistricts] = useState([]);
+
+  // Only complete applications are included in this director view.
+  const completeRegistrations = useMemo(
+    () => registrations.filter(isFormComplete),
+    [registrations]
+  );
 
   const uniqueDistricts = useMemo(() => {
     const districtsByKey = new Map();
-    registrations.forEach((reg) => {
+    completeRegistrations.forEach((reg) => {
       const district = normalizeDistrict(reg.district);
       const key = getDistrictKey(district);
       if (key && !districtsByKey.has(key)) districtsByKey.set(key, district);
     });
-    return [...districtsByKey.values()].sort((a, b) => a.localeCompare(b, 'hi'));
-  }, [registrations]);
+    return [...districtsByKey.values()].sort((a, b) => a.localeCompare(b, "en"));
+  }, [completeRegistrations]);
 
-  const [selectedDistricts, setSelectedDistricts] = useState([]);
   const selectedDistrictKeys = useMemo(
     () => new Set(selectedDistricts.map(getDistrictKey)),
-    [selectedDistricts],
+    [selectedDistricts]
   );
 
   const filteredRegistrations = useMemo(() => {
-    if (selectedDistrictKeys.size === 0) return registrations;
-    return registrations.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
-  }, [registrations, selectedDistrictKeys]);
+    const query = searchTerm.trim().toLowerCase();
+    return completeRegistrations.filter((reg) => {
+      const matchesDistrict =
+        selectedDistrictKeys.size === 0 ||
+        selectedDistrictKeys.has(getDistrictKey(reg.district));
+      const searchable = [
+        reg.mahila_name,
+        reg.user?.username,
+        reg.mobile,
+        reg.user?.phone,
+        reg.adhar_no,
+        reg.district,
+        reg.application_step_1?.guardian_name,
+        reg.application_step_1?.village_ward,
+        reg.application_step_2?.category,
+        reg.application_step_4?.business_name,
+        reg.application_step_2?.business,
+        reg.id,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return matchesDistrict && (!query || searchable.includes(query));
+    });
+  }, [completeRegistrations, selectedDistrictKeys, searchTerm]);
+
+  const counts = useMemo(() => {
+    const total = completeRegistrations.length;
+    const dpoPending = completeRegistrations.filter(
+      (reg) => !reg.dpo_status
+    ).length;
+    const societyReviewed = completeRegistrations.filter(
+      (reg) => Boolean(String(reg.society_status || "").trim())
+    ).length;
+    const societyPending = completeRegistrations.filter(
+      (reg) => Boolean(String(reg.dpo_status || "").trim()) && !String(reg.society_status || "").trim()
+    ).length;
+    const dpoReviewed = completeRegistrations.filter(
+      (reg) => Boolean(String(reg.dpo_status || "").trim())
+    ).length;
+    return { total, dpoPending, dpoReviewed, societyPending, societyReviewed };
+  }, [completeRegistrations]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -67,35 +132,37 @@ const EkalMahilaDetailsDirector2026_27 = () => {
       setIsMobile(width < 768);
       setIsTablet(width >= 768 && width < 1024);
     };
-    
     handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   useEffect(() => {
+    let active = true;
     const loadRegistrations = async () => {
       try {
         setLoading(true);
+        setLoadError("");
         const data = await requestWithSession(
-          `director/mahila-registrations?session=${encodeURIComponent(selectedSession)}`,
+          `director/mahila-registrations?session=${encodeURIComponent(selectedSession)}`
         );
         if (data.success !== true || !Array.isArray(data.data)) {
-          throw new Error(data.message || data.detail || data.error || 'Failed to load registrations.');
+          throw new Error(
+            data.message || data.detail || data.error || "Failed to load registrations."
+          );
         }
-        if (data.success && data.data) {
-          setRegistrations(data.data);
-          setTotalCount(data.count || data.data.length);
-        }
+        if (active) setRegistrations(data.data);
       } catch (error) {
-        console.error('Failed to fetch registrations:', error);
-        setLoadError(error.message || 'Failed to load registrations.');
+        console.error("Failed to fetch registrations:", error);
+        if (active) setLoadError(error.message || "Failed to load registrations.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-
     loadRegistrations();
+    return () => {
+      active = false;
+    };
   }, [selectedSession]);
 
   const toggleSidebar = () => setSidebarOpen((open) => !open);
@@ -106,182 +173,230 @@ const EkalMahilaDetailsDirector2026_27 = () => {
   };
 
   const formatDate = (dateString) => {
-    if (!dateString) return '-';
-    return new Date(dateString).toLocaleDateString('en-IN', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
+    if (!dateString) return "-";
+    const date = new Date(dateString);
+    return Number.isNaN(date.getTime())
+      ? dateString
+      : date.toLocaleDateString("en-IN", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        });
   };
 
-  const getStatusBadge = (status) => {
-    const badges = {
-      'registered': 'bg-success',
-      'pending': 'bg-warning text-dark',
-      'approved': 'bg-info',
-      'rejected': 'bg-danger',
-      'completed': 'bg-primary'
-    };
-    const normalized = String(status || '').toLowerCase();
-    return badges[normalized] || (normalized === 'complete' ? 'bg-primary' : 'bg-secondary');
+  const getStatusClass = (status) => {
+    const normalized = normalizeStatus(status);
+    if (!normalized) return "director-status-empty";
+    if (["approved", "recommended", "complete", "completed"].includes(normalized))
+      return "director-status-success";
+    if (["rejected", "rejected_invalid"].includes(normalized))
+      return "director-status-danger";
+    if (["returned_for_correction", "pending", "in_review"].includes(normalized))
+      return "director-status-warning";
+    return "director-status-neutral";
   };
+
+  const renderStatus = (status) => (
+    <span className={`director-status-pill ${getStatusClass(status)}`}>
+      {displayValue(status)}
+    </span>
+  );
 
   const renderDocument = (field, path) => {
     const url = resolveApplicationFileUrl(path);
-    if (!url) return '-';
+    if (!url) return "-";
     return (
       <div className="application-preview-file">
-        <a href={url} target="_blank" rel="noopener noreferrer">{getApplicationFileName(path)}</a>
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          {getApplicationFileName(path)}
+        </a>
         {isImageFile(path) && (
-          <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${getApplicationPreviewLabel(field)} खोलें`}>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${getApplicationPreviewLabel(field)} open`}
+          >
             <img
               src={url}
               alt={getApplicationFileName(path)}
-              onError={(event) => { event.currentTarget.style.display = 'none'; }}
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+              }}
             />
           </a>
         )}
-        {isPdfFile(path) && <span className="application-preview-number">PDF दस्तावेज़</span>}
+        {isPdfFile(path) && (
+          <span className="application-preview-number">PDF document</span>
+        )}
       </div>
     );
   };
 
-  const renderSection = ({ title, rows }, index) => {
-    return (
-      <section className="application-preview-group" key={title}>
-        <h3><span>{String(index + 1).padStart(2, '0')}</span>{title}</h3>
-        {rows.length ? <div className="application-preview-grid">
+  const renderSection = ({ title, rows }, index) => (
+    <section className="application-preview-group" key={title}>
+      <h3>
+        <span>{String(index + 1).padStart(2, "0")}</span>
+        {title}
+      </h3>
+      {rows.length ? (
+        <div className="application-preview-grid">
           {rows.map(({ key, label, value, file }) => (
             <div className="application-preview-item" key={`${title}-${key}`}>
               <span className="application-preview-item-label">{label}</span>
               <div className="application-preview-item-value">
-              {file && typeof value === 'string'
-                ? renderDocument(key, value)
-                : formatApplicationPreviewValue(value)}
+                {file && typeof value === "string"
+                  ? renderDocument(key, value)
+                  : formatApplicationPreviewValue(value)}
               </div>
             </div>
           ))}
-        </div> : <p className="application-preview-empty">इस चरण में कोई विवरण दर्ज नहीं है।</p>}
-      </section>
-    );
-  };
+        </div>
+      ) : (
+        <p className="application-preview-empty">No details have been entered in this section.</p>
+      )}
+    </section>
+  );
 
   const renderApplicantPhoto = (registration) => {
-    const path = registration?.application_step_3?.photo || '';
+    const path = registration?.application_step_3?.photo || "";
     const url = resolveApplicationFileUrl(path);
     if (url && isImageFile(path)) {
       return (
-        <a href={url} target="_blank" rel="noopener noreferrer" aria-label="आवेदक की फोटो खोलें">
+        <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open applicant photo">
           <img
             src={url}
-            alt={`${registration.mahila_name || 'आवेदक'} की फोटो`}
-            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+            alt={`${registration.mahila_name || "Applicant"} photo`}
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
           />
         </a>
       );
     }
     if (url) {
-      return <a href={url} target="_blank" rel="noopener noreferrer">फोटो दस्तावेज़ देखें</a>;
+      return <a href={url} target="_blank" rel="noopener noreferrer">View photo document</a>;
     }
-    return <span>आवेदक की फोटो</span>;
+    return <span>Applicant photo</span>;
   };
 
-  const registrationStatus = (registration) =>
-    registration?.application_step_4?.status
-    || registration?.application_step_3?.status
-    || registration?.application_step_2?.status
-    || registration?.application_step_1?.status
-    || 'N/A';
-
-   return (
-     <div className="dashboard-container">
-       <DirectoredLeftnav
-         sidebarOpen={sidebarOpen}
-         setSidebarOpen={setSidebarOpen}
-         isMobile={isMobile}
-         isTablet={isTablet}
-       />
-       <div className="main-content-dash">
-         <DirectoredHeader
-           toggleSidebar={toggleSidebar}
-           searchTerm={searchTerm}
-           setSearchTerm={setSearchTerm}
-         />
-         <div className="dashboard-content">
-            <Container fluid className="dashboard-box">
-              <div className="d-flex justify-content-between align-items-start mb-3 gap-3 flex-wrap">
-                <div>
-                  <h4>Mahila Registrations</h4>
-                  <span className="badge bg-primary fs-6">Total: {totalCount}</span>
-                </div>
-                <div className="d-flex align-items-center gap-2 ms-auto flex-wrap">
-                  <details className="position-relative">
-                    <summary className="btn btn-outline-secondary">
-                      जनपद: {selectedDistrictKeys.size ? `${selectedDistrictKeys.size} चयनित` : 'सभी'}
-                    </summary>
-                    <div
-                      className="position-absolute end-0 border rounded shadow bg-white p-3 mt-1"
-                      style={{ width: '260px', maxHeight: '320px', overflowY: 'auto', zIndex: 1050 }}
-                    >
-                      <div className="d-flex justify-content-between align-items-center mb-2">
-                        <strong>जनपद चुनें</strong>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link p-0"
-                          onClick={() => setSelectedDistricts([])}
-                          disabled={selectedDistrictKeys.size === 0}
-                        >
-                          चयन हटाएँ
-                        </button>
-                      </div>
-                      {uniqueDistricts.length ? uniqueDistricts.map((district) => {
+  return (
+    <div className="dashboard-container">
+      <DirectoredLeftnav
+        sidebarOpen={sidebarOpen}
+        setSidebarOpen={setSidebarOpen}
+        isMobile={isMobile}
+        isTablet={isTablet}
+      />
+      <div className="main-content-dash">
+        <DirectoredHeader
+          toggleSidebar={toggleSidebar}
+          searchTerm={searchTerm}
+          setSearchTerm={setSearchTerm}
+        />
+        <div className="dashboard-content director-dashboard-content">
+          <Container fluid className="dashboard-box director-dashboard-box">
+            <div className="director-page-heading">
+              <div>
+                <span className="director-eyebrow">APPLICATION MANAGEMENT</span>
+                <h1>Completed Applications</h1>
+                <p>Review completed applications and track DPO and Society decisions.</p>
+              </div>
+              <div className="director-toolbar">
+                <details className="director-district-filter">
+                  <summary>
+                    District: {selectedDistrictKeys.size
+                      ? `${selectedDistrictKeys.size} selected`
+                      : "All Districts"}
+                  </summary>
+                  <div className="director-district-menu">
+                    <div className="director-filter-menu-head">
+                      <strong>Filter by district</strong>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDistricts([])}
+                        disabled={selectedDistrictKeys.size === 0}
+                      >
+                        Clear
+                      </button>
+                    </div>
+                    {uniqueDistricts.length ? (
+                      uniqueDistricts.map((district) => {
                         const districtKey = getDistrictKey(district);
                         return (
-                          <div className="form-check" key={districtKey}>
+                          <label className="director-district-option" key={districtKey}>
                             <input
-                              id={`district-filter-${districtKey}`}
                               type="checkbox"
-                              className="form-check-input"
                               checked={selectedDistrictKeys.has(districtKey)}
-                              onChange={() => {
-                                setSelectedDistricts((current) => (
-                                  current.some((selected) => getDistrictKey(selected) === districtKey)
-                                    ? current.filter((selected) => getDistrictKey(selected) !== districtKey)
+                              onChange={() =>
+                                setSelectedDistricts((current) =>
+                                  current.some((item) => getDistrictKey(item) === districtKey)
+                                    ? current.filter((item) => getDistrictKey(item) !== districtKey)
                                     : [...current, district]
-                                ));
-                              }}
+                                )
+                              }
                             />
-                            <label className="form-check-label" htmlFor={`district-filter-${districtKey}`}>
-                              {district}
-                            </label>
-                          </div>
+                            <span>{district}</span>
+                          </label>
                         );
-                      }) : <span className="text-muted">कोई जनपद उपलब्ध नहीं</span>}
-                    </div>
-                  </details>
-                  <SecretaryExcelExport registrations={filteredRegistrations} />
+                      })
+                    ) : (
+                      <span className="text-muted small">No districts available</span>
+                    )}
+                  </div>
+                </details>
+                <SecretaryExcelExport registrations={filteredRegistrations} />
+              </div>
+            </div>
+
+            <div className="director-summary-grid">
+              <div className="director-summary-card director-card-dpo-pending">
+                <span className="director-summary-icon">D</span>
+                <div><span className="director-summary-label">DPO Pending</span><strong>{counts.dpoPending}</strong></div>
+              </div>
+              <div className="director-summary-card director-card-reviewed">
+                <span className="director-summary-icon">✓</span>
+                <div><span className="director-summary-label">DPO Reviewed</span><strong>{counts.dpoReviewed}</strong></div>
+              </div>
+              <div className="director-summary-card director-card-society-pending">
+                <span className="director-summary-icon">S</span>
+                <div><span className="director-summary-label">Society Pending</span><strong>{counts.societyPending}</strong></div>
+              </div>
+              <div className="director-summary-card director-card-society-reviewed">
+                <span className="director-summary-icon">✓</span>
+                <div><span className="director-summary-label">Society Reviewed</span><strong>{counts.societyReviewed}</strong></div>
+              </div>
+            </div>
+
+            <div className="director-table-panel">
+              <div className="director-table-heading">
+                <div>
+                  <h2>Application Records</h2>
+                  <p>Showing {filteredRegistrations.length} of {completeRegistrations.length} completed applications</p>
                 </div>
+                <span className="director-record-count">{filteredRegistrations.length} Records</span>
               </div>
 
-             {loading ? (
-               <div className="text-center py-5">
-                 <div className="spinner-border text-primary" role="status">
-                   <span className="visually-hidden">Loading...</span>
-                 </div>
-               </div>
+              {loading ? (
+                <div className="director-state-panel">
+                  <div className="spinner-border text-primary" role="status" />
+                  <span>Loading completed applications...</span>
+                </div>
               ) : loadError ? (
-                 <div className="alert alert-danger" role="alert">{loadError}</div>
+                <div className="alert alert-danger m-3" role="alert">{loadError}</div>
               ) : filteredRegistrations.length === 0 ? (
-                <div className="text-center py-5 text-muted">
-                  No registrations found
+                <div className="director-state-panel">
+                  <div className="director-empty-icon">—</div>
+                  <strong>No completed applications found</strong>
+                  <span>Try changing the district filter or search term.</span>
                 </div>
               ) : (
-                <div className="table-responsive">
-                  <Table striped bordered hover className="align-middle">
-                    <thead className="table-light">
+                <div className="table-responsive director-table-wrap">
+                  <Table className="director-applications-table align-middle mb-0">
+                    <thead>
                       <tr>
                         <th>#</th>
-                        <th>Name</th>
+                        <th>Applicant</th>
                         <th>Mobile</th>
                         <th>Aadhaar</th>
                         <th>District</th>
@@ -290,91 +405,111 @@ const EkalMahilaDetailsDirector2026_27 = () => {
                         <th>Category</th>
                         <th>Business</th>
                         <th>Project Cost</th>
-                        <th>Status</th>
+                        <th>Form Status</th>
+                        <th>DPO Status</th>
+                        <th>DPO Remark</th>
+                        <th>Society Status</th>
+                        <th>Society Remark</th>
                         <th>Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredRegistrations.map((reg, index) => (
-                       <tr key={reg.id}>
-                         <td>{index + 1}</td>
-                         <td>{reg.mahila_name || reg.user?.username || '-'}</td>
-                         <td>{reg.mobile || reg.user?.phone || '-'}</td>
-                         <td>{reg.adhar_no || '-'}</td>
-                         <td>{reg.district || '-'}</td>
-                         <td>{reg.application_step_1?.guardian_name || '-'}</td>
-                         <td>{reg.application_step_1?.village_ward || '-'}</td>
-                         <td>{reg.application_step_2?.category || '-'}</td>
-                         <td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
-                         <td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
-                         <td>
-                           <span className={`badge ${getStatusBadge(registrationStatus(reg))}`}>
-                             {registrationStatus(reg)}
-                           </span>
-                         </td>
-                         <td>
-                           <Button 
-                             variant="outline-primary" 
-                             size="sm"
-                             onClick={() => handleViewDetails(reg)}
-                           >
-                             View Details
-                           </Button>
-                         </td>
-                       </tr>
-                     ))}
-                   </tbody>
-                 </Table>
-               </div>
-             )}
-           </Container>
-         </div>
-       </div>
+                        <tr key={reg.id}>
+                          <td className="director-row-number">{index + 1}</td>
+                          <td><strong className="director-applicant-name">{displayValue(reg.mahila_name || reg.user?.username)}</strong></td>
+                          <td>{displayValue(reg.mobile || reg.user?.phone)}</td>
+                          <td>{displayValue(reg.adhar_no)}</td>
+                          <td>{displayValue(reg.district)}</td>
+                          <td>{displayValue(reg.application_step_1?.guardian_name)}</td>
+                          <td>{displayValue(reg.application_step_1?.village_ward)}</td>
+                          <td>{displayValue(reg.application_step_2?.category)}</td>
+                          <td>{displayValue(reg.application_step_4?.business_name || reg.application_step_2?.business)}</td>
+                          <td>{displayValue(reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost)}</td>
+                          <td>{renderStatus("Complete")}</td>
+                          <td>{renderStatus(reg.dpo_status)}</td>
+                          <td className="director-remark-cell" title={reg.dpo_remark || "-"}>{displayValue(reg.dpo_remark)}</td>
+                          <td>{renderStatus(reg.society_status)}</td>
+                          <td className="director-remark-cell" title={reg.society_remark || "-"}>{displayValue(reg.society_remark)}</td>
+                          <td>
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              className="director-view-button"
+                              onClick={() => handleViewDetails(reg)}
+                            >
+                              View Details
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
+            </div>
+          </Container>
+        </div>
+      </div>
 
-       <Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered className="application-preview-print-modal" dialogClassName="application-preview-secretary">
-         <Modal.Header closeButton>
-           <Modal.Title>आवेदन का विवरण - {selectedRegistration?.mahila_name || 'N/A'}</Modal.Title>
-           <Button
-             variant="primary"
-             className="application-preview-download"
-             onClick={(event) => printApplicationPreview(event.currentTarget.closest('.application-preview-print-modal'))
-               .catch((error) => window.alert(error.message))}
-             disabled={!selectedRegistration}
-           >
-             डाउनलोड करें
-           </Button>
-         </Modal.Header>
-         <Modal.Body>
-           {selectedRegistration && (
-             <article className="application-preview-sheet">
-               <header className="application-preview-hero">
-                 <div className="application-preview-photo">{renderApplicantPhoto(selectedRegistration)}</div>
-                 <div className="application-preview-identity">
-                   <p className="section-kicker">आवेदन पत्र · पूर्वावलोकन</p>
-                   <h3>{selectedRegistration.mahila_name || selectedRegistration.user?.username || 'आवेदक का नाम'}</h3>
-                   <p>{selectedRegistration.scheme_name || 'मुख्यमंत्री एकल महिला स्वरोजगार योजना'}</p>
-                   <p>{[
-                     selectedRegistration.mobile || selectedRegistration.user?.phone,
-                     selectedRegistration.district,
-                   ].filter(Boolean).join(' · ')}</p>
-                   <div className="application-preview-identity-badges">
-                     <span className="application-preview-number">पंजीकरण संख्या: {formatApplicationPreviewValue(selectedRegistration.id)}</span>
-                     {selectedRegistration.user?.unique_id && (
-                       <span className="application-preview-number">यूज़र आईडी: {selectedRegistration.user.unique_id}</span>
-                     )}
-                   </div>
-                 </div>
-               </header>
-               {getApplicationPreviewSections(selectedRegistration).map(renderSection)}
-             </article>
-           )}
-         </Modal.Body>
-         <Modal.Footer>
-           <Button variant="secondary" onClick={() => setShowModal(false)}>Close</Button>
-         </Modal.Footer>
-       </Modal>
-     </div>
-   );
- };
+      <Modal
+        show={showModal}
+        onHide={() => setShowModal(false)}
+        size="xl"
+        centered
+        scrollable
+        className="application-preview-print-modal director-preview-modal"
+        dialogClassName="application-preview-secretary director-preview-dialog"
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>
+            Application Details - {selectedRegistration?.mahila_name || "Applicant"}
+          </Modal.Title>
+          <Button
+            variant="primary"
+            className="application-preview-download"
+            onClick={(event) =>
+              printApplicationPreview(event.currentTarget.closest(".application-preview-print-modal"))
+                .catch((error) => window.alert(error.message))
+            }
+            disabled={!selectedRegistration}
+          >
+            Download / Print
+          </Button>
+        </Modal.Header>
+        <Modal.Body>
+          {selectedRegistration && (
+            <article className="application-preview-sheet">
+              <header className="application-preview-hero">
+                <div className="application-preview-photo">
+                  {renderApplicantPhoto(selectedRegistration)}
+                </div>
+                <div className="application-preview-identity">
+                  <p className="section-kicker">APPLICATION PREVIEW</p>
+                  <h3>{selectedRegistration.mahila_name || selectedRegistration.user?.username || "Applicant"}</h3>
+                  <p>{selectedRegistration.scheme_name || "Chief Minister Ekal Mahila Swarojgar Yojana"}</p>
+                  <p>{[
+                    selectedRegistration.mobile || selectedRegistration.user?.phone,
+                    selectedRegistration.district,
+                  ].filter(Boolean).join(" · ")}</p>
+                  <div className="application-preview-identity-badges">
+                    <span className="application-preview-number">Registration ID: {formatApplicationPreviewValue(selectedRegistration.id)}</span>
+                    {selectedRegistration.user?.unique_id && (
+                      <span className="application-preview-number">User ID: {selectedRegistration.user.unique_id}</span>
+                    )}
+                  </div>
+                </div>
+              </header>
+              {getApplicationPreviewSections(selectedRegistration).map(renderSection)}
+            </article>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowModal(false)}>Close</Button>
+        </Modal.Footer>
+      </Modal>
+    </div>
+  );
+};
 
 export default EkalMahilaDetailsDirector2026_27;

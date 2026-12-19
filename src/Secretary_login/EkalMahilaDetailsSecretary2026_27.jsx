@@ -11,6 +11,7 @@ import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicati
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
 import SecretaryExcelExport from './SecretaryExcelExport.jsx';
+import './EkalMahilaDetailsSecretary2026_27.css';
 
 const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
@@ -30,7 +31,6 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [registrations, setRegistrations] = useState([]);
   const [selectedSession] = useState(getSelectedApplicationSession);
-  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [selectedRegistration, setSelectedRegistration] = useState(null);
@@ -52,10 +52,35 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
     [selectedDistricts],
   );
 
+  const completedRegistrations = useMemo(
+    () => registrations.filter((reg) => ['complete', 'completed'].includes(String(
+      reg?.application_step_4?.status || reg?.application_step_3?.status || reg?.application_step_2?.status || reg?.application_step_1?.status || ''
+    ).trim().toLowerCase())),
+    [registrations],
+  );
+
   const filteredRegistrations = useMemo(() => {
-    if (selectedDistrictKeys.size === 0) return registrations;
-    return registrations.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
-  }, [registrations, selectedDistrictKeys]);
+    if (selectedDistrictKeys.size === 0) return completedRegistrations;
+    return completedRegistrations.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
+  }, [completedRegistrations, selectedDistrictKeys]);
+
+  const dashboardCounts = useMemo(() => ({
+    total: completedRegistrations.length,
+    dpoReviewed: completedRegistrations.filter((reg) => Boolean(reg.dpo_status)).length,
+    dpoPending: completedRegistrations.filter((reg) => !reg.dpo_status).length,
+    societyPending: completedRegistrations.filter((reg) => Boolean(String(reg.dpo_status || '').trim()) && !String(reg.society_status || '').trim()).length,
+    societyReviewed: completedRegistrations.filter((reg) => Boolean(String(reg.society_status || '').trim())).length,
+  }), [completedRegistrations]);
+
+  const displayValue = (value) => value === null || value === undefined || value === '' ? '-' : value;
+  const statusTone = (value) => {
+    const status = String(value || '').toLowerCase();
+    if (!status) return 'is-empty';
+    if (['recommended', 'approved', 'accepted', 'complete', 'completed'].includes(status)) return 'is-positive';
+    if (['rejected', 'rejected_invalid', 'declined'].includes(status)) return 'is-negative';
+    if (['returned_for_correction', 'pending', 'under_review'].includes(status)) return 'is-pending';
+    return 'is-neutral';
+  };
 
   useEffect(() => {
     const handleResize = () => {
@@ -81,7 +106,6 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
         }
         if (data.success && data.data) {
           setRegistrations(data.data);
-          setTotalCount(data.count || data.data.length);
         }
       } catch (error) {
         console.error('Failed to fetch registrations:', error);
@@ -157,7 +181,7 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
               </div>
             </div>
           ))}
-        </div> : <p className="application-preview-empty">इस चरण में कोई विवरण दर्ज नहीं है।</p>}
+        </div> : <p className="application-preview-empty">No information has been provided in this section.</p>}
       </section>
     );
   };
@@ -167,7 +191,7 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
     const url = resolveApplicationFileUrl(path);
     if (url && isImageFile(path)) {
       return (
-        <a href={url} target="_blank" rel="noopener noreferrer" aria-label="आवेदक की फोटो खोलें">
+        <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Applicant photo खोलें">
           <img
             src={url}
             alt={`${registration.mahila_name || 'आवेदक'} की फोटो`}
@@ -177,9 +201,9 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
       );
     }
     if (url) {
-      return <a href={url} target="_blank" rel="noopener noreferrer">फोटो दस्तावेज़ देखें</a>;
+      return <a href={url} target="_blank" rel="noopener noreferrer">View photo document</a>;
     }
-    return <span>आवेदक की फोटो</span>;
+    return <span>Applicant photo</span>;
   };
 
   const registrationStatus = (registration) =>
@@ -205,58 +229,46 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
          />
          <div className="dashboard-content">
             <Container fluid className="dashboard-box">
-              <div className="d-flex justify-content-between align-items-start mb-3 gap-3 flex-wrap">
+              <div className="secretary-page-heading">
                 <div>
-                  <h4>Mahila Registrations</h4>
-                  <span className="badge bg-primary fs-6">Total: {totalCount}</span>
+                  <span className="secretary-eyebrow">APPLICATION MANAGEMENT</span>
+                  <h1>Completed Applications</h1>
+                  <p>Review applicant details and monitor DPO and Society decisions.</p>
                 </div>
-                <div className="d-flex align-items-center gap-2 ms-auto flex-wrap">
-                  <details className="position-relative">
+                <div className="secretary-toolbar">
+                  <details className="secretary-district-filter">
                     <summary className="btn btn-outline-secondary">
-                      जनपद: {selectedDistrictKeys.size ? `${selectedDistrictKeys.size} चयनित` : 'सभी'}
+                      District: {selectedDistrictKeys.size ? `${selectedDistrictKeys.size} selected` : 'All districts'}
                     </summary>
-                    <div
-                      className="position-absolute end-0 border rounded shadow bg-white p-3 mt-1"
-                      style={{ width: '260px', maxHeight: '320px', overflowY: 'auto', zIndex: 1050 }}
-                    >
+                    <div className="secretary-district-menu">
                       <div className="d-flex justify-content-between align-items-center mb-2">
-                        <strong>जनपद चुनें</strong>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link p-0"
-                          onClick={() => setSelectedDistricts([])}
-                          disabled={selectedDistrictKeys.size === 0}
-                        >
-                          चयन हटाएँ
+                        <strong>Select districts</strong>
+                        <button type="button" className="btn btn-sm btn-link p-0"
+                          onClick={() => setSelectedDistricts([])} disabled={selectedDistrictKeys.size === 0}>
+                          Clear
                         </button>
                       </div>
                       {uniqueDistricts.length ? uniqueDistricts.map((district) => {
                         const districtKey = getDistrictKey(district);
-                        return (
-                          <div className="form-check" key={districtKey}>
-                            <input
-                              id={`district-filter-${districtKey}`}
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={selectedDistrictKeys.has(districtKey)}
-                              onChange={() => {
-                                setSelectedDistricts((current) => (
-                                  current.some((selected) => getDistrictKey(selected) === districtKey)
-                                    ? current.filter((selected) => getDistrictKey(selected) !== districtKey)
-                                    : [...current, district]
-                                ));
-                              }}
-                            />
-                            <label className="form-check-label" htmlFor={`district-filter-${districtKey}`}>
-                              {district}
-                            </label>
-                          </div>
-                        );
-                      }) : <span className="text-muted">कोई जनपद उपलब्ध नहीं</span>}
+                        return <div className="form-check" key={districtKey}>
+                          <input id={`secretary-district-${districtKey}`} type="checkbox" className="form-check-input"
+                            checked={selectedDistrictKeys.has(districtKey)}
+                            onChange={() => setSelectedDistricts((current) => current.some((item) => getDistrictKey(item) === districtKey)
+                              ? current.filter((item) => getDistrictKey(item) !== districtKey) : [...current, district])} />
+                          <label className="form-check-label" htmlFor={`secretary-district-${districtKey}`}>{district}</label>
+                        </div>;
+                      }) : <span className="text-muted">No districts available</span>}
                     </div>
                   </details>
                   <SecretaryExcelExport registrations={filteredRegistrations} />
                 </div>
+              </div>
+
+              <div className="secretary-stats-grid">
+                <div className="secretary-stat-card stat-pending"><span className="stat-icon">D</span><div><small>DPO Pending</small><strong>{dashboardCounts.dpoPending}</strong><span>Awaiting DPO decision</span></div></div>
+                <div className="secretary-stat-card stat-reviewed"><span className="stat-icon">✓</span><div><small>DPO Reviewed</small><strong>{dashboardCounts.dpoReviewed}</strong><span>DPO decision recorded</span></div></div>
+                <div className="secretary-stat-card stat-society-pending"><span className="stat-icon">S</span><div><small>Society Pending</small><strong>{dashboardCounts.societyPending}</strong><span>Awaiting Society decision</span></div></div>
+                <div className="secretary-stat-card stat-society-reviewed"><span className="stat-icon">✓</span><div><small>Society Reviewed</small><strong>{dashboardCounts.societyReviewed}</strong><span>Society decision recorded</span></div></div>
               </div>
 
              {loading ? (
@@ -269,12 +281,12 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
                  <div className="alert alert-danger" role="alert">{loadError}</div>
               ) : filteredRegistrations.length === 0 ? (
                 <div className="text-center py-5 text-muted">
-                  No registrations found
+                  No completed applications found
                 </div>
               ) : (
-                <div className="table-responsive">
-                  <Table striped bordered hover className="align-middle">
-                    <thead className="table-light">
+                <div className="table-responsive secretary-table-wrap">
+                  <Table hover className="align-middle secretary-applications-table">
+                    <thead>
                       <tr>
                         <th>#</th>
                         <th>Name</th>
@@ -286,7 +298,11 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
                         <th>Category</th>
                         <th>Business</th>
                         <th>Project Cost</th>
-                        <th>Status</th>
+                        <th>Form Status</th>
+                        <th>DPO Status</th>
+                        <th>DPO Remark</th>
+                        <th>Society Status</th>
+                        <th>Society Remark</th>
                         <th>Action</th>
                       </tr>
                     </thead>
@@ -303,15 +319,16 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
                          <td>{reg.application_step_2?.category || '-'}</td>
                          <td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
                          <td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
-                         <td>
-                           <span className={`badge ${getStatusBadge(registrationStatus(reg))}`}>
-                             {registrationStatus(reg)}
-                           </span>
-                         </td>
+                         <td><span className="secretary-status-pill is-positive">Complete</span></td>
+                         <td><span className={`secretary-status-pill ${statusTone(reg.dpo_status)}`}>{displayValue(reg.dpo_status)}</span></td>
+                         <td className="secretary-remark-cell">{displayValue(reg.dpo_remark)}</td>
+                         <td><span className={`secretary-status-pill ${statusTone(reg.society_status)}`}>{displayValue(reg.society_status)}</span></td>
+                         <td className="secretary-remark-cell">{displayValue(reg.society_remark)}</td>
                          <td>
                            <Button 
                              variant="outline-primary" 
                              size="sm"
+                             className="secretary-view-button"
                              onClick={() => handleViewDetails(reg)}
                            >
                              View Details
@@ -327,9 +344,9 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
          </div>
        </div>
 
-       <Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered className="application-preview-print-modal" dialogClassName="application-preview-secretary">
+       <Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered className="application-preview-print-modal" dialogClassName="application-preview-secretary secretary-details-dialog">
          <Modal.Header closeButton>
-           <Modal.Title>आवेदन का विवरण - {selectedRegistration?.mahila_name || 'N/A'}</Modal.Title>
+           <Modal.Title>Application Details - {selectedRegistration?.mahila_name || 'N/A'}</Modal.Title>
            <Button
              variant="primary"
              className="application-preview-download"
@@ -337,7 +354,7 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
                .catch((error) => window.alert(error.message))}
              disabled={!selectedRegistration}
            >
-             डाउनलोड करें
+             Download / Print
            </Button>
          </Modal.Header>
          <Modal.Body>
@@ -346,17 +363,17 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
                <header className="application-preview-hero">
                  <div className="application-preview-photo">{renderApplicantPhoto(selectedRegistration)}</div>
                  <div className="application-preview-identity">
-                   <p className="section-kicker">आवेदन पत्र · पूर्वावलोकन</p>
-                   <h3>{selectedRegistration.mahila_name || selectedRegistration.user?.username || 'आवेदक का नाम'}</h3>
-                   <p>{selectedRegistration.scheme_name || 'मुख्यमंत्री एकल महिला स्वरोजगार योजना'}</p>
+                   <p className="section-kicker">APPLICATION PREVIEW</p>
+                   <h3>{selectedRegistration.mahila_name || selectedRegistration.user?.username || 'Applicant'}</h3>
+                   <p>{selectedRegistration.scheme_name || 'Chief Minister Single Women Self-Employment Scheme'}</p>
                    <p>{[
                      selectedRegistration.mobile || selectedRegistration.user?.phone,
                      selectedRegistration.district,
                    ].filter(Boolean).join(' · ')}</p>
                    <div className="application-preview-identity-badges">
-                     <span className="application-preview-number">पंजीकरण संख्या: {formatApplicationPreviewValue(selectedRegistration.id)}</span>
+                     <span className="application-preview-number">Registration ID: {formatApplicationPreviewValue(selectedRegistration.id)}</span>
                      {selectedRegistration.user?.unique_id && (
-                       <span className="application-preview-number">यूज़र आईडी: {selectedRegistration.user.unique_id}</span>
+                       <span className="application-preview-number">User ID: {selectedRegistration.user.unique_id}</span>
                      )}
                    </div>
                  </div>
