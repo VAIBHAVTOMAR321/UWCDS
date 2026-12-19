@@ -1,0 +1,396 @@
+/* Scoped DPO dashboard styling */
+.dpo-dashboard-box {
+  padding: 22px !important;
+  color: #203247;
+}
+.dpo-page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.dpo-eyebrow {
+  display: inline-block;
+  color: #3476a8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.25px;
+  margin-bottom: 7px;
+}
+.dpo-page-heading h4 {
+  margin: 0;
+  color: #17324d;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.dpo-page-heading p {
+  margin: 6px 0 0;
+  color: #718096;
+  font-size: 13px;
+}
+.dpo-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dpo-district-filter summary {
+  list-style: none;
+  cursor: pointer;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 13px;
+}
+.dpo-district-filter summary::-webkit-details-marker {
+  display: none;
+}
+.dpo-district-menu {
+  width: 260px;
+  max-height: 320px;
+  overflow-y: auto;
+  z-index: 1055;
+  border-color: #dce6ef !important;
+  border-radius: 12px !important;
+}
+.dpo-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.dpo-stat-card {
+  min-height: 92px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 18px;
+  background: #fff;
+  border: 1px solid #e4ebf2;
+  border-radius: 13px;
+  box-shadow: 0 4px 15px rgba(27, 55, 82, 0.045);
+}
+.dpo-stat-card:first-child {
+  background: linear-gradient(135deg, #f0f7ff, #fff);
+  border-color: #d7e8f8;
+}
+.dpo-stat-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #2875b4;
+  background: #e8f2fc;
+  font-size: 22px;
+  font-weight: 800;
+}
+.dpo-stat-card small {
+  display: block;
+  color: #738397;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.dpo-stat-card strong {
+  display: block;
+  color: #17324d;
+  font-size: 25px;
+  line-height: 1.1;
+  font-weight: 800;
+}
+.dpo-table-card {
+  background: #fff;
+  border: 1px solid #e3eaf1;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 5px 18px rgba(26, 53, 78, 0.045);
+}
+.dpo-table-heading {
+  padding: 17px 19px;
+  border-bottom: 1px solid #e8eef4;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dpo-table-heading h5 {
+  margin: 0;
+  color: #1b3854;
+  font-size: 15px;
+  font-weight: 800;
+}
+.dpo-table-heading span {
+  display: block;
+  margin-top: 4px;
+  color: #8291a1;
+  font-size: 11px;
+}
+.dpo-table-wrap {
+  max-height: calc(100vh - 390px);
+  min-height: 220px;
+  overflow: auto;
+}
+.dpo-registration-table {
+  min-width: 1500px;
+  margin: 0 !important;
+  font-size: 12px;
+  color: #42566b;
+  border-collapse: separate !important;
+  border-spacing: 0;
+}
+.dpo-registration-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #edf4fa !important;
+  color: #294a67;
+  border: 0 !important;
+  border-bottom: 1px solid #dce7f0 !important;
+  padding: 13px 11px !important;
+  white-space: nowrap;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  font-weight: 800;
+}
+.dpo-registration-table tbody td {
+  padding: 12px 11px !important;
+  border-color: #edf1f5 !important;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.dpo-registration-table tbody tr:nth-child(even) {
+  background: #fbfdff;
+}
+.dpo-registration-table tbody tr:hover {
+  background: #f2f8fd;
+}
+.dpo-row-number {
+  color: #8795a4;
+  font-weight: 700;
+}
+.dpo-applicant-cell {
+  color: #203d58;
+  font-weight: 750;
+}
+.dpo-status-pill {
+  padding: 6px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.dpo-muted-value {
+  color: #a0acb8;
+  font-size: 11px;
+}
+.dpo-remark-cell {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dpo-view-button {
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.dpo-state-panel {
+  min-height: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #8190a0;
+  text-align: center;
+}
+.dpo-state-panel p {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.dpo-state-panel h5 {
+  color: #35516b;
+  margin: 10px 0 0;
+  font-size: 16px;
+}
+.dpo-empty-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #eff5fa;
+  color: #5482a8;
+  font-size: 28px;
+}
+
+/* Decision section sits after all application details in the modal. */
+.dpo-decision-panel {
+  margin: 26px 0 4px;
+  padding: 22px;
+  border: 1px solid #dce8f2;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #f8fbfe, #fff);
+  page-break-inside: avoid;
+}
+.dpo-decision-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e5edf4;
+  margin-bottom: 17px;
+}
+.dpo-decision-step {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  border-radius: 12px;
+  background: #e3f0fb;
+  color: #236da8;
+  font-size: 13px;
+  font-weight: 850;
+}
+.dpo-decision-heading h3 {
+  margin: 0;
+  color: #193b59;
+  font-size: 17px;
+  font-weight: 800;
+}
+.dpo-decision-heading p {
+  margin: 4px 0 0;
+  color: #7b8a99;
+  font-size: 12px;
+}
+.dpo-decision-form {
+  max-width: 850px;
+}
+.dpo-decision-form > label,
+.dpo-remark-label-row label {
+  display: block;
+  margin-bottom: 7px;
+  color: #304b64;
+  font-size: 12px;
+  font-weight: 750;
+}
+.dpo-decision-form label span {
+  color: #d44949;
+}
+.dpo-decision-form .form-select,
+.dpo-decision-textarea {
+  border-color: #d7e2ec;
+  border-radius: 9px;
+  font-size: 13px;
+  box-shadow: none;
+}
+.dpo-decision-form .form-select:focus,
+.dpo-decision-textarea:focus {
+  border-color: #6ba4d1;
+  box-shadow: 0 0 0 3px rgba(59, 130, 190, 0.11);
+}
+.dpo-remark-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 17px;
+}
+.dpo-remark-label-row label {
+  margin: 0 0 7px;
+}
+.dpo-remark-label-row small {
+  color: #71859a;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.dpo-decision-textarea {
+  min-height: 125px;
+  resize: vertical;
+}
+.dpo-live-validation {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.dpo-live-validation.is-valid {
+  color: #21845b;
+}
+.dpo-live-validation.is-invalid {
+  color: #c17a27;
+}
+.dpo-decision-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.dpo-decision-actions .btn {
+  min-width: 145px;
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-size: 12px;
+  font-weight: 750;
+  background: #236fae;
+  border-color: #236fae;
+}
+.dpo-decision-actions .btn:disabled {
+  opacity: 0.55;
+}
+
+@media (max-width: 1100px) {
+  .dpo-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dpo-table-wrap {
+    max-height: none;
+  }
+}
+@media (max-width: 640px) {
+  .dpo-dashboard-box {
+    padding: 12px !important;
+  }
+  .dpo-page-heading h4 {
+    font-size: 21px;
+  }
+  .dpo-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .dpo-stat-card {
+    min-height: 78px;
+    padding: 12px;
+    gap: 9px;
+  }
+  .dpo-stat-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+    font-size: 18px;
+  }
+  .dpo-stat-card strong {
+    font-size: 21px;
+  }
+  .dpo-decision-panel {
+    padding: 15px;
+  }
+  .dpo-decision-heading h3 {
+    font-size: 15px;
+  }
+  .dpo-remark-label-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+}
+@media print {
+  .dpo-decision-panel {
+    background: #fff !important;
+    border: 1px solid #bbb !important;
+  }
+}

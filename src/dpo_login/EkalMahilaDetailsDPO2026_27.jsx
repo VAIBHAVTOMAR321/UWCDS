@@ -9,6 +9,7 @@ import { getSelectedApplicationSession } from '../utils/applicationSession.js';
 import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
+import './EkalMahilaDetailsDPO2026_27.css';
 
 import DPOLeftnav from "./DPOLeftnav.jsx";
 import DPOHeader from "./DPOHeader.jsx";
@@ -37,6 +38,11 @@ const EkalMahilaDetailsDPO2026_27 = () => {
   const [loadError, setLoadError] = useState('');
   const [selectedRegistration, setSelectedRegistration] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [dpoStatus, setDpoStatus] = useState('');
+  const [dpoRemark, setDpoRemark] = useState('');
+  const [savingDecision, setSavingDecision] = useState(false);
+  const [decisionMessage, setDecisionMessage] = useState('');
+  const [decisionError, setDecisionError] = useState('');
 
   const uniqueDistricts = useMemo(() => {
     const districtsByKey = new Map();
@@ -100,6 +106,10 @@ const EkalMahilaDetailsDPO2026_27 = () => {
 
   const handleViewDetails = (registration) => {
     setSelectedRegistration(registration);
+    setDpoStatus(registration?.dpo_status || '');
+    setDpoRemark(registration?.dpo_remark || '');
+    setDecisionMessage('');
+    setDecisionError('');
     setShowModal(true);
   };
 
@@ -191,6 +201,69 @@ const EkalMahilaDetailsDPO2026_27 = () => {
     || registration?.application_step_1?.status
     || 'N/A';
 
+  const isFormComplete = (registration) => {
+    const status = String(registrationStatus(registration) || '').trim().toLowerCase();
+    return status === 'complete' || status === 'completed';
+  };
+
+  const getWordCount = (value) => String(value || '').trim().split(/\s+/).filter(Boolean).length;
+
+  const getDecisionLabel = (status) => decisionOptions.find((option) => option.value === status)?.label || status || '-';
+
+  const decisionOptions = [
+    { value: 'recommended', label: 'संस्तुति की जाती है' },
+    { value: 'rejected_invalid', label: 'अस्वीकृत/अमान्य किया जाता है' },
+    { value: 'returned_for_correction', label: 'सुधार हेतु वापस किया जाना है' },
+  ];
+
+  const handleSaveDpoDecision = async () => {
+    if (!selectedRegistration?.id) return;
+    const words = getWordCount(dpoRemark);
+    if (!dpoStatus) {
+      setDecisionError('कृपया आवेदन के संबंध में निर्णय चुनें।');
+      return;
+    }
+    if (words < 10 || words > 250) {
+      setDecisionError('टिप्पणी 10 से 250 शब्दों के बीच होनी चाहिए।');
+      return;
+    }
+
+    try {
+      setSavingDecision(true);
+      setDecisionError('');
+      setDecisionMessage('');
+      const endpoint = `mahila-registration/dpo-list?session=${encodeURIComponent(selectedSession)}`;
+      const response = await requestWithSession(endpoint, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: selectedRegistration.id,
+          dpo_status: dpoStatus,
+          dpo_remark: dpoRemark.trim(),
+        }),
+      });
+
+      if (response?.success === false) {
+        throw new Error(response.message || response.detail || 'निर्णय सहेजा नहीं जा सका।');
+      }
+
+      const updated = {
+        ...selectedRegistration,
+        dpo_status: dpoStatus,
+        dpo_remark: dpoRemark.trim(),
+      };
+      setSelectedRegistration(updated);
+      setRegistrations((current) => current.map((item) =>
+        item.id === selectedRegistration.id ? { ...item, dpo_status: dpoStatus, dpo_remark: dpoRemark.trim() } : item
+      ));
+      setDecisionMessage('DPO निर्णय सफलतापूर्वक सहेज दिया गया।');
+    } catch (error) {
+      setDecisionError(error.message || 'निर्णय सहेजने में समस्या हुई।');
+    } finally {
+      setSavingDecision(false);
+    }
+  };
+
    return (
      <div className="dashboard-container">
        <DPOLeftnav
@@ -206,130 +279,90 @@ const EkalMahilaDetailsDPO2026_27 = () => {
            setSearchTerm={setSearchTerm}
          />
          <div className="dashboard-content">
-            <Container fluid className="dashboard-box">
-              <div className="d-flex justify-content-between align-items-start mb-3 gap-3 flex-wrap">
-                <div>
-                  <h4>Mahila Registrations</h4>
-                  <span className="badge bg-primary fs-6">Total: {totalCount}</span>
-                </div>
-                <div className="d-flex align-items-center gap-2 ms-auto flex-wrap">
-                  <details className="position-relative">
-                    <summary className="btn btn-outline-secondary">
-                      जनपद: {selectedDistrictKeys.size ? `${selectedDistrictKeys.size} चयनित` : 'सभी'}
-                    </summary>
-                    <div
-                      className="position-absolute end-0 border rounded shadow bg-white p-3 mt-1"
-                      style={{ width: '260px', maxHeight: '320px', overflowY: 'auto', zIndex: 1050 }}
-                    >
-                      <div className="d-flex justify-content-between align-items-center mb-2">
-                        <strong>जनपद चुनें</strong>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link p-0"
-                          onClick={() => setSelectedDistricts([])}
-                          disabled={selectedDistrictKeys.size === 0}
-                        >
-                          चयन हटाएँ
-                        </button>
-                      </div>
-                      {uniqueDistricts.length ? uniqueDistricts.map((district) => {
-                        const districtKey = getDistrictKey(district);
-                        return (
-                          <div className="form-check" key={districtKey}>
-                            <input
-                              id={`district-filter-${districtKey}`}
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={selectedDistrictKeys.has(districtKey)}
-                              onChange={() => {
-                                setSelectedDistricts((current) => (
-                                  current.some((selected) => getDistrictKey(selected) === districtKey)
-                                    ? current.filter((selected) => getDistrictKey(selected) !== districtKey)
-                                    : [...current, district]
-                                ));
-                              }}
-                            />
-                            <label className="form-check-label" htmlFor={`district-filter-${districtKey}`}>
-                              {district}
-                            </label>
-                          </div>
-                        );
-                      }) : <span className="text-muted">कोई जनपद उपलब्ध नहीं</span>}
-                    </div>
-                  </details>
-                  <SecretaryExcelExport registrations={filteredRegistrations} />
-                </div>
-              </div>
-
-             {loading ? (
-               <div className="text-center py-5">
-                 <div className="spinner-border text-primary" role="status">
-                   <span className="visually-hidden">Loading...</span>
+            <Container fluid className="dashboard-box dpo-dashboard-box">
+               <div className="dpo-page-heading">
+                 <div>
+                   <span className="dpo-eyebrow">DPO REVIEW PANEL · {selectedSession}</span>
+                   <h4>Mahila Registrations</h4>
+                   <p>आवेदनों का विवरण देखें और पूर्ण आवेदन पर अपना निर्णय दर्ज करें।</p>
+                 </div>
+                 <div className="dpo-toolbar">
+                   <details className="position-relative dpo-district-filter">
+                     <summary className="btn btn-outline-secondary">
+                       जनपद: {selectedDistrictKeys.size ? `${selectedDistrictKeys.size} चयनित` : 'सभी'}
+                     </summary>
+                     <div className="position-absolute end-0 border rounded shadow bg-white p-3 mt-1 dpo-district-menu">
+                       <div className="d-flex justify-content-between align-items-center mb-2">
+                         <strong>जनपद चुनें</strong>
+                         <button type="button" className="btn btn-sm btn-link p-0" onClick={() => setSelectedDistricts([])} disabled={selectedDistrictKeys.size === 0}>चयन हटाएँ</button>
+                       </div>
+                       {uniqueDistricts.length ? uniqueDistricts.map((district) => {
+                         const districtKey = getDistrictKey(district);
+                         return (
+                           <div className="form-check" key={districtKey}>
+                             <input id={`district-filter-${districtKey}`} type="checkbox" className="form-check-input" checked={selectedDistrictKeys.has(districtKey)} onChange={() => setSelectedDistricts((current) => current.some((selected) => getDistrictKey(selected) === districtKey) ? current.filter((selected) => getDistrictKey(selected) !== districtKey) : [...current, district])} />
+                             <label className="form-check-label" htmlFor={`district-filter-${districtKey}`}>{district}</label>
+                           </div>
+                         );
+                       }) : <span className="text-muted">कोई जनपद उपलब्ध नहीं</span>}
+                     </div>
+                   </details>
+                   <SecretaryExcelExport registrations={filteredRegistrations} />
                  </div>
                </div>
-              ) : loadError ? (
-                 <div className="alert alert-danger" role="alert">{loadError}</div>
-              ) : filteredRegistrations.length === 0 ? (
-                <div className="text-center py-5 text-muted">
-                  No registrations found
-                </div>
-              ) : (
-                <div className="table-responsive">
-                  <Table striped bordered hover className="align-middle">
-                    <thead className="table-light">
-                      <tr>
-                        <th>#</th>
-                        <th>Name</th>
-                        <th>Mobile</th>
-                        <th>Aadhaar</th>
-                        <th>District</th>
-                        <th>Guardian</th>
-                        <th>Village / Ward</th>
-                        <th>Category</th>
-                        <th>Business</th>
-                        <th>Project Cost</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredRegistrations.map((reg, index) => (
-                       <tr key={reg.id}>
-                         <td>{index + 1}</td>
-                         <td>{reg.mahila_name || reg.user?.username || '-'}</td>
-                         <td>{reg.mobile || reg.user?.phone || '-'}</td>
-                         <td>{reg.adhar_no || '-'}</td>
-                         <td>{reg.district || '-'}</td>
-                         <td>{reg.application_step_1?.guardian_name || '-'}</td>
-                         <td>{reg.application_step_1?.village_ward || '-'}</td>
-                         <td>{reg.application_step_2?.category || '-'}</td>
-                         <td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
-                         <td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
-                         <td>
-                           <span className={`badge ${getStatusBadge(registrationStatus(reg))}`}>
-                             {registrationStatus(reg)}
-                           </span>
-                         </td>
-                         <td>
-                           <Button 
-                             variant="outline-primary" 
-                             size="sm"
-                             onClick={() => handleViewDetails(reg)}
-                           >
-                             View Details
-                           </Button>
-                         </td>
-                       </tr>
-                     ))}
-                   </tbody>
-                 </Table>
-               </div>
-             )}
-           </Container>
-         </div>
-       </div>
 
-       <Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered className="application-preview-print-modal" dialogClassName="application-preview-secretary">
+               <div className="dpo-stat-grid">
+                 <div className="dpo-stat-card dpo-stat-total"><span className="dpo-stat-icon">▦</span><div><small>कुल आवेदन</small><strong>{totalCount}</strong></div></div>
+                 <div className="dpo-stat-card"><span className="dpo-stat-icon">✓</span><div><small>पूर्ण आवेदन</small><strong>{filteredRegistrations.filter(isFormComplete).length}</strong></div></div>
+                 <div className="dpo-stat-card"><span className="dpo-stat-icon">◷</span><div><small>DPO निर्णय लंबित</small><strong>{filteredRegistrations.filter((r) => isFormComplete(r) && !r.dpo_status).length}</strong></div></div>
+                 <div className="dpo-stat-card"><span className="dpo-stat-icon">★</span><div><small>संस्तुत आवेदन</small><strong>{filteredRegistrations.filter((r) => r.dpo_status === 'recommended').length}</strong></div></div>
+               </div>
+
+               {loading ? (
+                 <div className="dpo-state-panel"><div className="spinner-border text-primary" role="status"><span className="visually-hidden">Loading...</span></div><p>आवेदन लोड हो रहे हैं...</p></div>
+               ) : loadError ? (
+                 <div className="alert alert-danger" role="alert">{loadError}</div>
+               ) : filteredRegistrations.length === 0 ? (
+                 <div className="dpo-state-panel"><span className="dpo-empty-icon">⌕</span><h5>कोई आवेदन नहीं मिला</h5><p>चयनित जनपद के लिए रिकॉर्ड उपलब्ध नहीं हैं।</p></div>
+               ) : (
+                 <div className="dpo-table-card">
+                   <div className="dpo-table-heading"><div><h5>आवेदन सूची</h5><span>{filteredRegistrations.length} रिकॉर्ड प्रदर्शित</span></div></div>
+                   <div className="table-responsive dpo-table-wrap">
+                     <Table className="align-middle dpo-registration-table">
+                       <thead><tr>
+                         <th>#</th><th>Applicant Name</th><th>Mobile</th><th>Aadhaar</th><th>District</th><th>Guardian</th><th>Village / Ward</th><th>Category</th><th>Business</th><th>Project Cost</th><th>Form Status</th><th>DPO Status</th><th>DPO Remark</th><th>Society Status</th><th>Society Remark</th><th>Action</th>
+                       </tr></thead>
+                       <tbody>
+                         {filteredRegistrations.map((reg, index) => (
+                           <tr key={reg.id}>
+                             <td className="dpo-row-number">{index + 1}</td>
+                             <td className="dpo-applicant-cell">{reg.mahila_name || reg.user?.username || '-'}</td>
+                             <td>{reg.mobile || reg.user?.phone || '-'}</td>
+                             <td>{reg.adhar_no || '-'}</td>
+                             <td>{reg.district || '-'}</td>
+                             <td>{reg.application_step_1?.guardian_name || '-'}</td>
+                             <td>{reg.application_step_1?.village_ward || '-'}</td>
+                             <td>{reg.application_step_2?.category || '-'}</td>
+                             <td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
+                             <td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
+                             <td><span className={`badge dpo-status-pill ${getStatusBadge(registrationStatus(reg))}`}>{registrationStatus(reg)}</span></td>
+                             <td>{reg.dpo_status ? <span className={`badge dpo-status-pill ${reg.dpo_status === 'recommended' ? 'bg-success' : reg.dpo_status === 'rejected_invalid' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(reg.dpo_status)}</span> : <span className="dpo-muted-value">Pending</span>}</td>
+                             <td className="dpo-remark-cell" title={reg.dpo_remark || ''}>{reg.dpo_remark || '-'}</td>
+                             <td>{reg.society_status ? getDecisionLabel(reg.society_status) : <span className="dpo-muted-value">Pending</span>}</td>
+                             <td className="dpo-remark-cell" title={reg.society_remark || ''}>{reg.society_remark || '-'}</td>
+                             <td><Button variant="outline-primary" size="sm" className="dpo-view-button" onClick={() => handleViewDetails(reg)}>View Details</Button></td>
+                           </tr>
+                         ))}
+                       </tbody>
+                     </Table>
+                   </div>
+                 </div>
+               )}
+             </Container>
+          </div>
+        </div>
+
+<Modal show={showModal} onHide={() => setShowModal(false)} size="xl" centered className="application-preview-print-modal" dialogClassName="application-preview-secretary">
          <Modal.Header closeButton>
            <Modal.Title>आवेदन का विवरण - {selectedRegistration?.mahila_name || 'N/A'}</Modal.Title>
            <Button
@@ -344,6 +377,7 @@ const EkalMahilaDetailsDPO2026_27 = () => {
          </Modal.Header>
          <Modal.Body>
            {selectedRegistration && (
+             <>
              <article className="application-preview-sheet">
                <header className="application-preview-hero">
                  <div className="application-preview-photo">{renderApplicantPhoto(selectedRegistration)}</div>
@@ -363,8 +397,32 @@ const EkalMahilaDetailsDPO2026_27 = () => {
                    </div>
                  </div>
                </header>
-               {getApplicationPreviewSections(selectedRegistration).map(renderSection)}
-             </article>
+                {getApplicationPreviewSections(selectedRegistration).map(renderSection)}
+              </article>
+              {isFormComplete(selectedRegistration) && (
+                <section className="dpo-decision-panel">
+                  <div className="dpo-decision-heading">
+                    <span className="dpo-decision-step">DPO</span>
+                    <div><h3>आवेदन के संबंध में निर्णय दर्ज करें</h3><p>कृपया आवेदन का परीक्षण करके निर्णय और टिप्पणी दर्ज करें।</p></div>
+                  </div>
+                  <div className="dpo-decision-form">
+                    <label htmlFor="dpo-decision-status">निर्णय चुनें <span>*</span></label>
+                    <select id="dpo-decision-status" className="form-select" value={dpoStatus} onChange={(e) => { setDpoStatus(e.target.value); setDecisionError(''); setDecisionMessage(''); }}>
+                      <option value="">निर्णय चुनें</option>
+                      {decisionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                    <div className="dpo-remark-label-row"><label htmlFor="dpo-decision-remark">निर्णय के संबंध में टिप्पणी दर्ज करें <span>*</span></label><small>{getWordCount(dpoRemark)} / 250 शब्द</small></div>
+                    <textarea id="dpo-decision-remark" className="form-control dpo-decision-textarea" rows={5} value={dpoRemark} maxLength={4000} onChange={(e) => { setDpoRemark(e.target.value); setDecisionError(''); setDecisionMessage(''); }} placeholder="निर्णय के समर्थन में विस्तृत टिप्पणी लिखें (10 से 250 शब्द)..." />
+                    <div className={`dpo-live-validation ${getWordCount(dpoRemark) >= 10 && getWordCount(dpoRemark) <= 250 ? 'is-valid' : 'is-invalid'}`}>
+                      {getWordCount(dpoRemark) < 10 ? `कम से कम ${10 - getWordCount(dpoRemark)} शब्द और लिखें।` : getWordCount(dpoRemark) > 250 ? `${getWordCount(dpoRemark) - 250} शब्द कम करें।` : 'टिप्पणी की शब्द सीमा सही है।'}
+                    </div>
+                    {decisionError && <div className="alert alert-danger py-2 mt-3 mb-0">{decisionError}</div>}
+                    {decisionMessage && <div className="alert alert-success py-2 mt-3 mb-0">{decisionMessage}</div>}
+                    <div className="dpo-decision-actions"><Button variant="primary" onClick={handleSaveDpoDecision} disabled={savingDecision || !dpoStatus || getWordCount(dpoRemark) < 10 || getWordCount(dpoRemark) > 250}>{savingDecision ? 'सहेजा जा रहा है...' : 'निर्णय सहेजें'}</Button></div>
+                  </div>
+                </section>
+              )}
+             </>
            )}
          </Modal.Body>
          <Modal.Footer>
