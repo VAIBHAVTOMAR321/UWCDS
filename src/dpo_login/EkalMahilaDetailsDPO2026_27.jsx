@@ -4,6 +4,7 @@ import { Container, Table, Button, Modal } from "react-bootstrap";
 import "../Secretary_login/SecretaryLeftnav.css";
 
 import { requestWithSession } from '../services/authApi.js';
+
 import { getApplicationFileName, resolveApplicationFileUrl } from '../utils/applicationDisplay.js';
 import { getSelectedApplicationSession } from '../utils/applicationSession.js';
 import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
@@ -19,6 +20,9 @@ const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
 const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
+
+const getDpoStatus = (registration) => registration?.dpo_status || registration?.application_step_4?.dpo_status || '';
+const getDpoRemark = (registration) => registration?.dpo_remark || registration?.application_step_4?.dpo_remark || '';
 
 const EkalMahilaDetailsDPO2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -81,8 +85,10 @@ const EkalMahilaDetailsDPO2026_27 = () => {
     const loadRegistrations = async () => {
       try {
         setLoading(true);
+        // Use the application's existing authenticated request helper.
+        // It handles the same session/token flow used by the working pages.
         const data = await requestWithSession(
-          `mahila-registration/dpo-list?session=${encodeURIComponent(selectedSession)}`,
+          `mahila-registration/dpo-list/?session=${encodeURIComponent(selectedSession)}`
         );
         if (data.success !== true || !Array.isArray(data.data)) {
           throw new Error(data.message || data.detail || data.error || 'Failed to load registrations.');
@@ -106,8 +112,8 @@ const EkalMahilaDetailsDPO2026_27 = () => {
 
   const handleViewDetails = (registration) => {
     setSelectedRegistration(registration);
-    setDpoStatus(registration?.dpo_status || '');
-    setDpoRemark(registration?.dpo_remark || '');
+    setDpoStatus(getDpoStatus(registration));
+    setDpoRemark(getDpoRemark(registration));
     setDecisionMessage('');
     setDecisionError('');
     setShowModal(true);
@@ -211,8 +217,8 @@ const EkalMahilaDetailsDPO2026_27 = () => {
   const getDecisionLabel = (status) => decisionOptions.find((option) => option.value === status)?.label || status || '-';
 
   const decisionOptions = [
-    { value: 'recommended', label: 'संस्तुति की जाती है' },
-    { value: 'rejected_invalid', label: 'अस्वीकृत/अमान्य किया जाता है' },
+    { value: 'approved', label: 'संस्तुति की जाती है' },
+    { value: 'rejected', label: 'अस्वीकृत किया जाता है' },
     { value: 'returned_for_correction', label: 'सुधार हेतु वापस किया जाना है' },
   ];
 
@@ -232,30 +238,42 @@ const EkalMahilaDetailsDPO2026_27 = () => {
       setSavingDecision(true);
       setDecisionError('');
       setDecisionMessage('');
-      const endpoint = `mahila-registration/dpo-list?session=${encodeURIComponent(selectedSession)}`;
-      const response = await requestWithSession(endpoint, {
+      // Reuse requestWithSession so the DPO request uses the app's existing
+      // authenticated session handling instead of a separate refresh flow.
+      const endpoint = `mahila-registration/dpo-list/?session=${encodeURIComponent(selectedSession)}`;
+      const responseData = await requestWithSession(endpoint, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: selectedRegistration.id,
+        // requestWithSession expects a plain object and serializes it itself.
+        // Do not pass headers or JSON.stringify() here: authApi.js manages both.
+        body: {
+          registration_id: selectedRegistration.id,
           dpo_status: dpoStatus,
           dpo_remark: dpoRemark.trim(),
-        }),
+        },
       });
-
-      if (response?.success === false) {
-        throw new Error(response.message || response.detail || 'निर्णय सहेजा नहीं जा सका।');
+      if (responseData?.success === false) {
+        throw new Error(responseData.message || responseData.detail || 'निर्णय सहेजा नहीं जा सका।');
       }
 
-      const updated = {
-        ...selectedRegistration,
-        dpo_status: dpoStatus,
-        dpo_remark: dpoRemark.trim(),
-      };
-      setSelectedRegistration(updated);
-      setRegistrations((current) => current.map((item) =>
-        item.id === selectedRegistration.id ? { ...item, dpo_status: dpoStatus, dpo_remark: dpoRemark.trim() } : item
-      ));
+      // Fetch the GET response again so the table and modal show the values
+      // actually stored by the backend, including application_step_4 fields.
+      const refreshData = await requestWithSession(endpoint);
+      if (refreshData?.success !== true || !Array.isArray(refreshData.data)) {
+        throw new Error(refreshData.message || refreshData.detail || 'निर्णय सहेज दिया गया, लेकिन नवीनतम स्थिति लोड नहीं हुई।');
+      }
+
+      const refreshedRegistration = refreshData.data.find(
+        (item) => Number(item.id) === Number(selectedRegistration.id)
+      );
+      if (!refreshedRegistration) {
+        throw new Error('निर्णय सहेज दिया गया, लेकिन GET response में आवेदन नहीं मिला।');
+      }
+
+      setRegistrations(refreshData.data);
+      setTotalCount(refreshData.count ?? refreshData.data.length);
+      setSelectedRegistration(refreshedRegistration);
+      setDpoStatus(getDpoStatus(refreshedRegistration));
+      setDpoRemark(getDpoRemark(refreshedRegistration));
       setDecisionMessage('DPO निर्णय सफलतापूर्वक सहेज दिया गया।');
     } catch (error) {
       setDecisionError(error.message || 'निर्णय सहेजने में समस्या हुई।');
@@ -314,8 +332,8 @@ const EkalMahilaDetailsDPO2026_27 = () => {
                <div className="dpo-stat-grid">
                  <div className="dpo-stat-card dpo-stat-total"><span className="dpo-stat-icon">▦</span><div><small>कुल आवेदन</small><strong>{totalCount}</strong></div></div>
                  <div className="dpo-stat-card"><span className="dpo-stat-icon">✓</span><div><small>पूर्ण आवेदन</small><strong>{filteredRegistrations.filter(isFormComplete).length}</strong></div></div>
-                 <div className="dpo-stat-card"><span className="dpo-stat-icon">◷</span><div><small>DPO निर्णय लंबित</small><strong>{filteredRegistrations.filter((r) => isFormComplete(r) && !r.dpo_status).length}</strong></div></div>
-                 <div className="dpo-stat-card"><span className="dpo-stat-icon">★</span><div><small>संस्तुत आवेदन</small><strong>{filteredRegistrations.filter((r) => r.dpo_status === 'recommended').length}</strong></div></div>
+                 <div className="dpo-stat-card"><span className="dpo-stat-icon">◷</span><div><small>DPO निर्णय लंबित</small><strong>{filteredRegistrations.filter((r) => isFormComplete(r) && !getDpoStatus(r)).length}</strong></div></div>
+                 <div className="dpo-stat-card"><span className="dpo-stat-icon">★</span><div><small>संस्तुत आवेदन</small><strong>{filteredRegistrations.filter((r) => getDpoStatus(r) === 'approved').length}</strong></div></div>
                </div>
 
                {loading ? (
@@ -346,8 +364,8 @@ const EkalMahilaDetailsDPO2026_27 = () => {
                              <td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
                              <td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
                              <td><span className={`badge dpo-status-pill ${getStatusBadge(registrationStatus(reg))}`}>{registrationStatus(reg)}</span></td>
-                             <td>{reg.dpo_status ? <span className={`badge dpo-status-pill ${reg.dpo_status === 'recommended' ? 'bg-success' : reg.dpo_status === 'rejected_invalid' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(reg.dpo_status)}</span> : <span className="dpo-muted-value">Pending</span>}</td>
-                             <td className="dpo-remark-cell" title={reg.dpo_remark || ''}>{reg.dpo_remark || '-'}</td>
+                             <td>{getDpoStatus(reg) ? <span className={`badge dpo-status-pill ${getDpoStatus(reg) === 'approved' ? 'bg-success' : getDpoStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getDpoStatus(reg))}</span> : <span className="dpo-muted-value">Pending</span>}</td>
+                             <td className="dpo-remark-cell" title={getDpoRemark(reg)}>{getDpoRemark(reg) || '-'}</td>
                              <td>{reg.society_status ? getDecisionLabel(reg.society_status) : <span className="dpo-muted-value">Pending</span>}</td>
                              <td className="dpo-remark-cell" title={reg.society_remark || ''}>{reg.society_remark || '-'}</td>
                              <td><Button variant="outline-primary" size="sm" className="dpo-view-button" onClick={() => handleViewDetails(reg)}>View Details</Button></td>
