@@ -63,6 +63,7 @@ const [societyStatus, setSocietyStatus] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
   const [decisionMessage, setDecisionMessage] = useState("");
   const [decisionError, setDecisionError] = useState("");
+const [activeTab, setActiveTab] = useState('all');
 
   // Display every record returned by GET. DPO approval is used only to
   // determine which records are eligible for Society decision entry.
@@ -90,7 +91,23 @@ const [societyStatus, setSocietyStatus] = useState("");
 
   const filteredRegistrations = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    return registrations.filter((reg) => {
+    let baseList = registrations;
+
+    if (activeTab === 'all') {
+      baseList = registrations;
+    } else if (activeTab === 'completed') {
+      baseList = registrations.filter((reg) => normalizeStatus(reg?.application_step_4?.status || reg?.application_step_3?.status || reg?.application_step_2?.status || reg?.application_step_1?.status || '') === 'completed' || normalizeStatus(reg?.application_step_4?.status || reg?.application_step_3?.status || reg?.application_step_2?.status || reg?.application_step_1?.status || '') === 'complete');
+    } else if (activeTab === 'dpo_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getDpoStatus(reg)) === 'approved');
+    } else if (activeTab === 'society_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getSocietyStatus(reg)) === 'approved');
+    } else if (activeTab === 'final_approved') {
+      baseList = registrations.filter(
+        (reg) => normalizeStatus(getDpoStatus(reg)) === 'approved' && normalizeStatus(getSocietyStatus(reg)) === 'approved'
+      );
+    }
+
+    return baseList.filter((reg) => {
       const matchesDistrict =
         selectedDistrictKeys.size === 0 ||
         selectedDistrictKeys.has(getDistrictKey(reg.district));
@@ -113,7 +130,7 @@ const [societyStatus, setSocietyStatus] = useState("");
         .toLowerCase();
       return matchesDistrict && (!query || searchable.includes(query));
     });
-  }, [registrations, selectedDistrictKeys, searchTerm]);
+  }, [registrations, selectedDistrictKeys, searchTerm, activeTab]);
 
   const counts = useMemo(() => {
     const dpoApproved = dpoApprovedRegistrations;
@@ -499,6 +516,31 @@ const [societyStatus, setSocietyStatus] = useState("");
                 </div>
               ) : (
                 <div className="table-responsive society-table-wrap">
+                  <div className="director-tab-nav" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                    {[
+                      { key: 'all', label: 'सभी फॉर्म' },
+                      { key: 'completed', label: 'पूर्ण फॉर्म' },
+                      { key: 'dpo_approved', label: 'DPO स्वीकृत' },
+                      { key: 'society_approved', label: 'सोसाइटी स्वीकृत' },
+                      { key: 'final_approved', label: 'अंतिम स्वीकृत' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.key}
+                        onClick={() => setActiveTab(tab.key)}
+                        className={`btn btn-sm ${activeTab === tab.key ? 'btn-primary' : 'btn-outline-secondary'}`}
+                        style={{
+                          borderRadius: '8px',
+                          padding: '0.5rem 1rem',
+                          fontSize: '0.85rem',
+                          fontWeight: 500,
+                          transition: 'all 0.2s',
+                          border: activeTab === tab.key ? '2px solid #0d6efd' : '1px solid #ced4da',
+                        }}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
                   <Table className="society-registration-table align-middle mb-0">
                     <thead>
                       <tr>

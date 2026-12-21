@@ -24,6 +24,8 @@ const getSocietyRemark = (registration) => registration?.society_remark || regis
 const getDpoStatus = (registration) => registration?.dpo_status || registration?.application_step_4?.dpo_status || '';
 const getDpoRemark = (registration) => registration?.dpo_remark || registration?.application_step_4?.dpo_remark || '';
 
+const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
+
 const EkalMahilaDetailsSecretary2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -43,6 +45,7 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
   const [showModal, setShowModal] = useState(false);
 const [showRemarkModal, setShowRemarkModal] = useState(false);
 const [remarkContent, setRemarkContent] = useState('');
+const [activeTab, setActiveTab] = useState('completed');
 
   const uniqueDistricts = useMemo(() => {
     const districtsByKey = new Map();
@@ -68,9 +71,24 @@ const [remarkContent, setRemarkContent] = useState('');
   );
 
   const filteredRegistrations = useMemo(() => {
-    if (selectedDistrictKeys.size === 0) return completedRegistrations;
-    return completedRegistrations.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
-  }, [completedRegistrations, selectedDistrictKeys]);
+    const query = searchTerm.trim().toLowerCase();
+    let baseList = registrations;
+
+    if (activeTab === 'completed') {
+      baseList = registrations.filter((reg) => normalizeStatus(reg?.application_step_4?.status || reg?.application_step_3?.status || reg?.application_step_2?.status || reg?.application_step_1?.status || '') === 'completed' || normalizeStatus(reg?.application_step_4?.status || reg?.application_step_3?.status || reg?.application_step_2?.status || reg?.application_step_1?.status || '') === 'complete');
+    } else if (activeTab === 'dpo_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getDpoStatus(reg)) === 'approved');
+    } else if (activeTab === 'society_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getSocietyStatus(reg)) === 'approved');
+    } else if (activeTab === 'final_approved') {
+      baseList = registrations.filter(
+        (reg) => normalizeStatus(getDpoStatus(reg)) === 'approved' && normalizeStatus(getSocietyStatus(reg)) === 'approved'
+      );
+    }
+
+    if (selectedDistrictKeys.size === 0) return baseList;
+    return baseList.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
+  }, [registrations, selectedDistrictKeys, searchTerm, activeTab]);
 
   const dashboardCounts = useMemo(() => ({
     total: completedRegistrations.length,
@@ -331,7 +349,32 @@ const [remarkContent, setRemarkContent] = useState('');
                 <div className="secretary-stat-card stat-society-reviewed"><span className="stat-icon">✓</span><div><small>Society Reviewed</small><strong>{dashboardCounts.societyReviewed}</strong><span>Society decision recorded</span></div></div>
               </div>
 
-             {loading ? (
+              <div className="secretary-tab-nav" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                {[
+                  { key: 'completed', label: 'पूर्ण फॉर्म' },
+                  { key: 'dpo_approved', label: 'DPO स्वीकृत' },
+                  { key: 'society_approved', label: 'सोसाइटी स्वीकृत' },
+                  { key: 'final_approved', label: 'अंतिम स्वीकृत' },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`btn btn-sm ${activeTab === tab.key ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    style={{
+                      borderRadius: '8px',
+                      padding: '0.5rem 1rem',
+                      fontSize: '0.85rem',
+                      fontWeight: 500,
+                      transition: 'all 0.2s',
+                      border: activeTab === tab.key ? '2px solid #0d6efd' : '1px solid #ced4da',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {loading ? (
                <div className="text-center py-5">
                  <div className="spinner-border text-primary" role="status">
                    <span className="visually-hidden">Loading...</span>

@@ -31,6 +31,18 @@ const getDecisionLabel = (status) => {
   return labels[status] || status || '-';
 };
 
+const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
+const isFormComplete = (registration) => {
+  const status = normalizeStatus(
+    registration?.application_step_4?.status ||
+      registration?.application_step_3?.status ||
+      registration?.application_step_2?.status ||
+      registration?.application_step_1?.status ||
+      'N/A'
+  );
+  return status === 'complete' || status === 'completed';
+};
+
 const EkalMahilaDetailsIT2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -51,6 +63,7 @@ const EkalMahilaDetailsIT2026_27 = () => {
   const [showModal, setShowModal] = useState(false);
 const [showRemarkModal, setShowRemarkModal] = useState(false);
 const [remarkContent, setRemarkContent] = useState('');
+const [activeTab, setActiveTab] = useState('all');
 
   const uniqueDistricts = useMemo(() => {
     const districtsByKey = new Map();
@@ -69,9 +82,26 @@ const [remarkContent, setRemarkContent] = useState('');
   );
 
   const filteredRegistrations = useMemo(() => {
-    if (selectedDistrictKeys.size === 0) return registrations;
-    return registrations.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
-  }, [registrations, selectedDistrictKeys]);
+    const query = searchTerm.trim().toLowerCase();
+    let baseList = registrations;
+
+    if (activeTab === 'all') {
+      baseList = registrations;
+    } else if (activeTab === 'completed') {
+      baseList = registrations.filter(isFormComplete);
+    } else if (activeTab === 'dpo_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getDpoStatus(reg)) === 'approved');
+    } else if (activeTab === 'society_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getSocietyStatus(reg)) === 'approved');
+    } else if (activeTab === 'final_approved') {
+      baseList = registrations.filter(
+        (reg) => normalizeStatus(getDpoStatus(reg)) === 'approved' && normalizeStatus(getSocietyStatus(reg)) === 'approved'
+      );
+    }
+
+    if (selectedDistrictKeys.size === 0) return baseList;
+    return baseList.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
+  }, [registrations, selectedDistrictKeys, searchTerm, activeTab]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -339,8 +369,33 @@ const [remarkContent, setRemarkContent] = useState('');
                  <div className="text-center py-5 text-muted">
                    No registrations found
                  </div>
-               ) : (
+                ) : (
               <div className="it-table-card" style={{ background: '#fff', borderRadius: '12px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03)', border: '1px solid #f1f5f9', overflow: 'hidden', marginTop: '1rem' }}>
+                <div className="director-tab-nav" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                  {[
+                    { key: 'all', label: 'सभी फॉर्म' },
+                    { key: 'completed', label: 'पूर्ण फॉर्म' },
+                    { key: 'dpo_approved', label: 'DPO स्वीकृत' },
+                    { key: 'society_approved', label: 'सोसाइटी स्वीकृत' },
+                    { key: 'final_approved', label: 'अंतिम स्वीकृत' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      onClick={() => setActiveTab(tab.key)}
+                      className={`btn btn-sm ${activeTab === tab.key ? 'btn-primary' : 'btn-outline-secondary'}`}
+                      style={{
+                        borderRadius: '8px',
+                        padding: '0.5rem 1rem',
+                        fontSize: '0.85rem',
+                        fontWeight: 500,
+                        transition: 'all 0.2s',
+                        border: activeTab === tab.key ? '2px solid #0d6efd' : '1px solid #ced4da',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
                 <div className="it-table-heading" style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
                   <div>
                     <h5 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: '#0f172a' }}>आवेदन सूची</h5>

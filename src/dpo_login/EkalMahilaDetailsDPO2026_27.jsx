@@ -28,6 +28,8 @@ const getDpoRemark = (registration) => registration?.dpo_remark || registration?
 const getSocietyStatus = (registration) => registration?.society_status || registration?.application_step_4?.society_status || '';
 const getSocietyRemark = (registration) => registration?.society_remark || registration?.application_step_4?.society_remark || '';
 
+const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
+
 const EkalMahilaDetailsDPO2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -53,6 +55,7 @@ const EkalMahilaDetailsDPO2026_27 = () => {
   const [decisionError, setDecisionError] = useState('');
 const [showRemarkModal, setShowRemarkModal] = useState(false);
 const [remarkContent, setRemarkContent] = useState('');
+const [activeTab, setActiveTab] = useState('all');
 
   const uniqueDistricts = useMemo(() => {
     const districtsByKey = new Map();
@@ -71,9 +74,26 @@ const [remarkContent, setRemarkContent] = useState('');
   );
 
   const filteredRegistrations = useMemo(() => {
-    if (selectedDistrictKeys.size === 0) return registrations;
-    return registrations.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
-  }, [registrations, selectedDistrictKeys]);
+    const query = searchTerm.trim().toLowerCase();
+    let baseList = registrations;
+
+    if (activeTab === 'all') {
+      baseList = registrations;
+    } else if (activeTab === 'completed') {
+      baseList = registrations.filter(isFormComplete);
+    } else if (activeTab === 'dpo_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getDpoStatus(reg)) === 'approved');
+    } else if (activeTab === 'society_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getSocietyStatus(reg)) === 'approved');
+    } else if (activeTab === 'final_approved') {
+      baseList = registrations.filter(
+        (reg) => normalizeStatus(getDpoStatus(reg)) === 'approved' && normalizeStatus(getSocietyStatus(reg)) === 'approved'
+      );
+    }
+
+    if (selectedDistrictKeys.size === 0) return baseList;
+    return baseList.filter((reg) => selectedDistrictKeys.has(getDistrictKey(reg.district)));
+  }, [registrations, selectedDistrictKeys, searchTerm, activeTab]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -400,9 +420,34 @@ const [remarkContent, setRemarkContent] = useState('');
                  <div className="alert alert-danger" role="alert">{loadError}</div>
                ) : filteredRegistrations.length === 0 ? (
                  <div className="dpo-state-panel"><span className="dpo-empty-icon">⌕</span><h5>कोई आवेदन नहीं मिला</h5><p>चयनित जनपद के लिए रिकॉर्ड उपलब्ध नहीं हैं।</p></div>
-               ) : (
-                 <div className="dpo-table-card">
-                   <div className="dpo-table-heading"><div><h5>आवेदन सूची</h5><span>{filteredRegistrations.length} रिकॉर्ड प्रदर्शित</span></div></div>
+                ) : (
+                  <div className="dpo-table-card">
+                    <div className="director-tab-nav" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                      {[
+                        { key: 'all', label: 'सभी फॉर्म' },
+                        { key: 'completed', label: 'पूर्ण फॉर्म' },
+                        { key: 'dpo_approved', label: 'DPO स्वीकृत' },
+                        { key: 'society_approved', label: 'सोसाइटी स्वीकृत' },
+                        { key: 'final_approved', label: 'अंतिम स्वीकृत' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.key}
+                          onClick={() => setActiveTab(tab.key)}
+                          className={`btn btn-sm ${activeTab === tab.key ? 'btn-primary' : 'btn-outline-secondary'}`}
+                          style={{
+                            borderRadius: '8px',
+                            padding: '0.5rem 1rem',
+                            fontSize: '0.85rem',
+                            fontWeight: 500,
+                            transition: 'all 0.2s',
+                            border: activeTab === tab.key ? '2px solid #0d6efd' : '1px solid #ced4da',
+                          }}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="dpo-table-heading"><div><h5>आवेदन सूची</h5><span>{filteredRegistrations.length} रिकॉर्ड प्रदर्शित</span></div></div>
                    <div className="table-responsive dpo-table-wrap">
                      <Table className="align-middle dpo-registration-table">
                        <thead><tr>

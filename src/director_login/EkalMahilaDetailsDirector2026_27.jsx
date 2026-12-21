@@ -68,6 +68,7 @@ const [showModal, setShowModal] = useState(false);
 const [showRemarkModal, setShowRemarkModal] = useState(false);
 const [remarkContent, setRemarkContent] = useState('');
 const [selectedDistricts, setSelectedDistricts] = useState([]);
+const [activeTab, setActiveTab] = useState('completed');
 
   // Only complete applications are included in this director view.
   const completeRegistrations = useMemo(
@@ -92,7 +93,21 @@ const [selectedDistricts, setSelectedDistricts] = useState([]);
 
   const filteredRegistrations = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    return completeRegistrations.filter((reg) => {
+    let baseList = registrations;
+
+    if (activeTab === 'completed') {
+      baseList = registrations.filter(isFormComplete);
+    } else if (activeTab === 'dpo_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getDpoStatus(reg)) === 'approved');
+    } else if (activeTab === 'society_approved') {
+      baseList = registrations.filter((reg) => normalizeStatus(getSocietyStatus(reg)) === 'approved');
+    } else if (activeTab === 'final_approved') {
+      baseList = registrations.filter(
+        (reg) => normalizeStatus(getDpoStatus(reg)) === 'approved' && normalizeStatus(getSocietyStatus(reg)) === 'approved'
+      );
+    }
+
+    return baseList.filter((reg) => {
       const matchesDistrict =
         selectedDistrictKeys.size === 0 ||
         selectedDistrictKeys.has(getDistrictKey(reg.district));
@@ -115,7 +130,7 @@ const [selectedDistricts, setSelectedDistricts] = useState([]);
         .toLowerCase();
       return matchesDistrict && (!query || searchable.includes(query));
     });
-  }, [completeRegistrations, selectedDistrictKeys, searchTerm]);
+  }, [registrations, selectedDistrictKeys, searchTerm, activeTab]);
 
   const counts = useMemo(() => {
     const total = completeRegistrations.length;
@@ -429,6 +444,30 @@ const [selectedDistricts, setSelectedDistricts] = useState([]);
             </div>
 
             <div className="director-table-panel">
+              <div className="director-tab-nav" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                {[
+                  { key: 'completed', label: 'पूर्ण फॉर्म' },
+                  { key: 'dpo_approved', label: 'DPO स्वीकृत' },
+                  { key: 'society_approved', label: 'सोसाइटी स्वीकृत' },
+                  { key: 'final_approved', label: 'अंतिम स्वीकृत' },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`btn btn-sm ${activeTab === tab.key ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    style={{
+                      borderRadius: '8px',
+                      padding: '0.5rem 1rem',
+                      fontSize: '0.85rem',
+                      fontWeight: 500,
+                      transition: 'all 0.2s',
+                      border: activeTab === tab.key ? '2px solid #0d6efd' : '1px solid #ced4da',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
               <div className="director-table-heading">
                 <div>
                   <h2>Application Records</h2>
