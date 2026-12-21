@@ -34,3 +34,32 @@ export function getBankDetailRows(details) {
     .map(({ label }, index) => ({ label, value: values[index] }))
     .filter(({ value }) => value !== null && value !== undefined && value !== '');
 }
+
+const DOCUMENT_FIELD_KEYS = new Set([
+  'photo', 'domicile_proof', 'birth_proof', 'category_proof',
+  'income_proof', 'pension_proof', 'bank_passbook_file', 'no_double_benefit_proof',
+]);
+
+const DOCUMENT_STEP_KEYS = ['application_step_1', 'application_step_2', 'application_step_3', 'application_step_4'];
+
+const FILE_EXTENSION_REGEX = /\.(jpe?g|png|gif|webp|bmp|svg|pdf|doc|docx|xls|xlsx|txt|csv|zip|rar)([?#].*)?$/i;
+
+export function getDocumentEntries(registration) {
+  const entries = [];
+  DOCUMENT_STEP_KEYS.forEach((stepKey) => {
+    const step = registration?.[stepKey] || {};
+    Object.entries(step).forEach(([key, value]) => {
+      if (typeof value === 'string' && value.trim() && FILE_EXTENSION_REGEX.test(value)) {
+        const path = value.trim();
+        const extension = path.match(/\.([a-zA-Z0-9]+)(?:[?#].*)?$/)?.[1] || 'file';
+        entries.push({
+          fieldName: key,
+          fileName: `${key}.${extension}`,
+          path,
+          step: stepKey,
+        });
+      }
+    });
+  });
+  return entries;
+}

@@ -15,6 +15,8 @@ import './EkalMahilaDetailsIT2026_27.css';
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
 import ITcellLeftnav from "./ITcellLeftnav.jsx";
 import ITcellHeader from "./ITcellHeader.jsx";
+import { getDocumentEntries } from '../utils/applicationDisplay.js';
+import JSZip from 'jszip';
 
 const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
@@ -113,6 +115,53 @@ const [remarkContent, setRemarkContent] = useState('');
   const handleViewDetails = (registration) => {
     setSelectedRegistration(registration);
     setShowModal(true);
+  };
+
+  const handleDownloadAllDocuments = async (registration) => {
+    const entries = getDocumentEntries(registration);
+    if (entries.length === 0) {
+      window.alert('इस आवेदन के लिए कोई दस्तावेज उपलब्ध नहीं है।');
+      return;
+    }
+    const zip = new JSZip();
+    const folderName = String(registration.mahila_name || registration.user?.username || 'applicant').replace(/[^a-zA-Z0-9_\-]/g, '_');
+    const folder = zip.folder(folderName);
+    const usedNames = new Map();
+    try {
+      for (const entry of entries) {
+        const url = resolveApplicationFileUrl(entry.path);
+        if (!url) continue;
+        const response = await fetch(url);
+        if (!response.ok) continue;
+        const blob = await response.blob();
+        let fileName = entry.fileName;
+        if (usedNames.has(fileName)) {
+          const count = usedNames.get(fileName) + 1;
+          usedNames.set(fileName, count);
+          const dotIdx = fileName.lastIndexOf('.');
+          if (dotIdx > 0) {
+            fileName = fileName.slice(0, dotIdx) + `(${count})` + fileName.slice(dotIdx);
+          } else {
+            fileName = fileName + `(${count})`;
+          }
+        } else {
+          usedNames.set(fileName, 0);
+        }
+        folder.file(fileName, blob);
+      }
+      const content = await zip.generateAsync({ type: 'blob' });
+      const downloadUrl = URL.createObjectURL(content);
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      a.download = `${folderName}_documents.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(downloadUrl);
+    } catch (error) {
+      console.error('Failed to download documents:', error);
+      window.alert('दस्तावेज डाउनलोड करने में समस्या हुई।');
+    }
   };
 
   const handleViewRemark = (remark) => {
@@ -339,7 +388,8 @@ const [remarkContent, setRemarkContent] = useState('');
                           <td style={{ padding: '0.75rem' }}><span className={`badge dpo-status-pill ${getSocietyStatus(reg) === 'approved' ? 'bg-success' : getSocietyStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getSocietyStatus(reg)) || 'Pending'}</span></td>
                           <td className="dpo-remark-cell" style={{ padding: '0.75rem', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }} title={getSocietyRemark(reg) || ''} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{getSocietyRemark(reg) || '-'}</td>
                           <td style={{ padding: '0.75rem' }}>
-                            <Button variant="outline-primary" size="sm" className="it-view-button" onClick={() => handleViewDetails(reg)} style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>View Details</Button>
+                            <Button variant="outline-primary" size="sm" className="it-view-button" onClick={() => handleViewDetails(reg)} style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>View Details</Button>{' '}
+                            <Button variant="outline-success" size="sm" onClick={(e) => { e.stopPropagation(); handleDownloadAllDocuments(reg); }} style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>सभी दस्तावेज़ डाउनलोड करें</Button>
                           </td>
                        </tr>
                       ))}
