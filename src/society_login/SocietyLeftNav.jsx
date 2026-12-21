@@ -1,40 +1,17 @@
 import React, { useState, useContext, useEffect } from "react";
 import { Nav, Offcanvas, Collapse, Button } from "react-bootstrap";
 import {
-  FaTachometerAlt,
   FaSignOutAlt,
   FaChevronDown,
   FaChevronRight,
-  FaImages,
   FaUsers,
   FaBook,
-  FaBuilding,
-  FaImage,
-  FaTools,
-  FaComments,
-  FaCube,
-  FaProjectDiagram,
-  FaServer,
-  FaUserCircle,
-  FaCalendarAlt,
   FaPlusSquare,
-  FaListUl,
-  FaEdit,
-  FaMusic,
-  FaGlassCheers,
-  FaChalkboardTeacher,
-  FaIndustry,
-  FaQuestionCircle,
-  FaChartBar,
-  FaUserTie,
+ 
 } from "react-icons/fa";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
-  FaInfoCircle,
-  FaBullseye,
-  FaTasks,
   FaGraduationCap,
-  FaClipboardList
 } from "react-icons/fa";
 
 
@@ -67,149 +44,37 @@ const menuItems = [
    {
     icon: <FaBook />,
     label: "Dashboard",
-    path: "/Dashboard",
+    path: "/SocietyDashBoard",
     active: true,
   },
-  {
-    icon: <FaChartBar />,
-    label: "Analysis",
-    path: "/Analysis",
-  },
-  {
-    icon: <FaTachometerAlt />,
-    label: "Enrollment Details",
-    path: "/AdminDashboard",
-  },
-
-  {
-    icon: <FaClipboardList />,
-    label: "Quiz Management",
-    path: "/QuizManagement",
-  },
-  {
-    icon: <FaGraduationCap />,
-    label: "Institution Quiz",
-    path: "/SchoolQuiz",
-  },
  
  
-  // {
-  //   icon: <FaUsers />,
-  //   label: " Students",
-  //   submenu: [
-  //     {
-  //       label: "Registered Student",
-  //       path: "#",
-  //       icon: <FaPlusSquare />,
-  //     },
-  //   ],
-  // },
+ 
+  {
+    icon: <FaUsers />,
+    label: " एकल महिला स्वरोजगार योजना",
+    submenu: [
+     {
+  label: "एकल महिला स्वरोजगार योजना 2026-27",
+  path: "/EkalMahilaDetailsSociety2026_27",
+  icon: <FaPlusSquare />,
+},
 {
-    icon: <FaClipboardList />,
-    label: "Competitive Exam",
-    path: "/CompetitiveExamQuiz",
-  },
+  label: "एकल महिला स्वरोजगार योजना 2027-28",
+  path: "#",
+  icon: <FaPlusSquare />,
+  disabled: true,
+},
+{
+  label: "एकल महिला स्वरोजगार योजना 2028-29",
+  path: "#",
+  icon: <FaPlusSquare />,
+  disabled: true,
+},
 
-  {
-    icon: <FaClipboardList />,
-    label: "Govt. Test Series ",
-    path: "/GovtTestSeries",
-  },
-  {
-    icon: <FaChalkboardTeacher />,
-    label: " Grooming Classes",
-    submenu: [
-      {
-        label: "Create Class",
-        path: "/CreateGroomingClass",
-        icon: <FaPlusSquare />,
-      },
-      {
-        label: "Manage Classes",
-        path: "/ManageGroomingClasses",
-        icon: <FaListUl />,
-      },
     ],
-  },
-  {
-    icon: <FaBuilding />,
-    label: " Govt schemes",
-    submenu: [
-      {
-        label: "Add Category",
-        path: "/ManageGovtSchemes",
-        icon: <FaListUl />,
-      },
-      {
-        label: "Add & View Scheme",
-        path: "/AddGovtSchemes",
-        icon: <FaPlusSquare />,
-      },
-    ],
-  },
-  {
-    icon: <FaCube />,
-    label: "Jobs & More",
-    submenu: [
-      {
-        label: "Add Job",
-        path: "/AddJob",
-        icon: <FaPlusSquare />,
-      },
-      {
-        label: "Manage Jobs",
-        path: "/ManageJobs",
-        icon: <FaListUl />,
-      },
-      {
-        label: "All Job Participants",
-        path: "/AllJobParticipants",
-        icon: <FaPlusSquare />,
-      },
-      {
-        label: "Add Seminar",
-        path: "/AddSeminar",
-        icon: <FaPlusSquare />,
-      },
-      {
-        label: "Add Workshop",
-        path: "/AddWorkshop",
-        icon: <FaListUl />,
-      },
-    ],
-  },
-  {
-    icon: <FaUserTie />,
-    label: "Manage Counselors",
-    path: "/ManageCounselors",
-  },
-  {
-    icon: <FaClipboardList />,
-    label: "Course Feedback",
-    path: "/CourseFeedback",
-  },
-  {
-    icon: <FaQuestionCircle />,
-    label: "All Queries",
-    path: "/StudentIssue",
   },
  
-  
-  //   icon: <FaCalendarAlt />,
-  //   label: "Event",
-  //   submenu: [
-  //     {
-  //       label: "Add Event",
-  //       path: "/AddEvent",
-  //       icon: <FaPlusSquare />,
-  //     },
-  //     {
-  //       label: "Manage Event",
-  //       path: "/ManageEvent",
-  //       icon: <FaListUl />,
-  //     },
-  //   ],
-  // },
 ];
 
   //  Auto-close sidebar when switching to mobile or tablet

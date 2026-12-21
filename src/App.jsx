@@ -35,6 +35,7 @@ import EkalMahilaDetailsDPO2026_27 from "./dpo_login/EkalMahilaDetailsDPO2026_27
 import EkalMahilaDetailsDirector2026_27 from "./director_login/EkalMahilaDetailsDirector2026_27.jsx";
 import ITcellDashBoard from "./itcell_login/ITcellDashBoard.jsx";
 import EkalMahilaDetailsIT2026_27 from "./itcell_login/EkalMahilaDetailsIT2026_27.jsx";
+import EkalMahilaDetailsSociety2026_27 from "./society_login/EkalMahilaDetailsSociety2026_27.jsx";
 
 // import "bootstrap/dist/css/bootstrap.min.css";
 
@@ -92,7 +93,7 @@ const AppContent = () => {
       <Route path="/EkalMahilaDetailsDirector2026_27" element={<EkalMahilaDetailsDirector2026_27 />} />
       <Route path="/ITcellDashBoard" element={<ITcellDashBoard />} />
       <Route path="/EkalMahilaDetailsIT2026_27" element={<EkalMahilaDetailsIT2026_27 />} />
-
+      <Route path="/EkalMahilaDetailsSociety2026_27" element={<EkalMahilaDetailsSociety2026_27 />} />
       {/* Scheme Routes */}
       <Route
         path="/mukhyamantri-ekal-mahila-swarojgar-yojana"
