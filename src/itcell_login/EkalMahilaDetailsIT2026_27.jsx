@@ -9,6 +9,7 @@ import { getSelectedApplicationSession } from '../utils/applicationSession.js';
 import { formatApplicationPreviewValue, getApplicationPreviewLabel, getApplicationPreviewSections } from '../utils/applicationPreviewData.js';
 import { printApplicationPreview } from '../utils/applicationPreviewPrint.js';
 import '../styles/application-preview.css';
+import './EkalMahilaDetailsIT2026_27.css';
 
 
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
