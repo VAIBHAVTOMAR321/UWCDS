@@ -23,6 +23,8 @@ const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
 const getDpoStatus = (registration) => registration?.dpo_status || registration?.application_step_4?.dpo_status || '';
 const getDpoRemark = (registration) => registration?.dpo_remark || registration?.application_step_4?.dpo_remark || '';
+const getSocietyStatus = (registration) => registration?.society_status || registration?.application_step_4?.society_status || '';
+const getSocietyRemark = (registration) => registration?.society_remark || registration?.application_step_4?.society_remark || '';
 
 const EkalMahilaDetailsDPO2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -219,7 +221,7 @@ const EkalMahilaDetailsDPO2026_27 = () => {
   const decisionOptions = [
     { value: 'approved', label: 'संस्तुति की जाती है' },
     { value: 'rejected', label: 'अस्वीकृत किया जाता है' },
-    { value: 'returned_for_correction', label: 'सुधार हेतु वापस किया जाना है' },
+    { value: 'edit', label: 'सुधार हेतु वापस किया जाना है' },
   ];
 
   const handleSaveDpoDecision = async () => {
@@ -366,8 +368,8 @@ const EkalMahilaDetailsDPO2026_27 = () => {
                              <td><span className={`badge dpo-status-pill ${getStatusBadge(registrationStatus(reg))}`}>{registrationStatus(reg)}</span></td>
                              <td>{getDpoStatus(reg) ? <span className={`badge dpo-status-pill ${getDpoStatus(reg) === 'approved' ? 'bg-success' : getDpoStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getDpoStatus(reg))}</span> : <span className="dpo-muted-value">Pending</span>}</td>
                              <td className="dpo-remark-cell" title={getDpoRemark(reg)}>{getDpoRemark(reg) || '-'}</td>
-                             <td>{reg.society_status ? getDecisionLabel(reg.society_status) : <span className="dpo-muted-value">Pending</span>}</td>
-                             <td className="dpo-remark-cell" title={reg.society_remark || ''}>{reg.society_remark || '-'}</td>
+<td>{getSocietyStatus(reg) ? <span className={`badge dpo-status-pill ${getSocietyStatus(reg) === 'approved' ? 'bg-success' : getSocietyStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getSocietyStatus(reg))}</span> : <span className="dpo-muted-value">Pending</span>}</td>
+<td className="dpo-remark-cell" title={getSocietyRemark(reg)}>{getSocietyRemark(reg) || '-'}</td>
                              <td><Button variant="outline-primary" size="sm" className="dpo-view-button" onClick={() => handleViewDetails(reg)}>View Details</Button></td>
                            </tr>
                          ))}

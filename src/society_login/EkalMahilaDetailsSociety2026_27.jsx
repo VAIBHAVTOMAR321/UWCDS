@@ -29,18 +29,12 @@ const normalizeDistrict = (district) =>
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
 const normalizeStatus = (value) => String(value || "").trim().toLowerCase();
-const isFormComplete = (registration) => {
-  const status = normalizeStatus(
-    registration?.application_step_4?.status ||
-      registration?.application_step_3?.status ||
-      registration?.application_step_2?.status ||
-      registration?.application_step_1?.status ||
-      registration?.form_status ||
-      registration?.status
-  );
-  return status === "complete" || status === "completed";
-};
+const getDpoStatus = (registration) => registration?.dpo_status || registration?.application_step_4?.dpo_status || "";
+const getDpoRemark = (registration) => registration?.dpo_remark || registration?.application_step_4?.dpo_remark || "";
+const getSocietyStatus = (registration) => registration?.society_status || registration?.application_step_4?.society_status || "";
+const getSocietyRemark = (registration) => registration?.society_remark || registration?.application_step_4?.society_remark || "";
 
+const SOCIETY_LIST_ENDPOINT = "director/mahila-registrations/";
 const displayValue = (value) => {
   if (value === null || value === undefined || String(value).trim() === "") return "-";
   return value;
@@ -60,22 +54,30 @@ const EkalMahilaDetailsSociety2026_27 = () => {
   const [selectedRegistration, setSelectedRegistration] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [selectedDistricts, setSelectedDistricts] = useState([]);
+  const [societyStatus, setSocietyStatus] = useState("");
+  const [societyRemark, setSocietyRemark] = useState("");
+  const [savingDecision, setSavingDecision] = useState(false);
+  const [decisionMessage, setDecisionMessage] = useState("");
+  const [decisionError, setDecisionError] = useState("");
 
-  // Only complete applications are included in this Society view.
-  const completeRegistrations = useMemo(
-    () => registrations.filter(isFormComplete),
+  // Display every record returned by GET. DPO approval is used only to
+  // determine which records are eligible for Society decision entry.
+  const dpoApprovedRegistrations = useMemo(
+    () => registrations.filter(
+      (registration) => normalizeStatus(getDpoStatus(registration)) === "approved"
+    ),
     [registrations]
   );
 
   const uniqueDistricts = useMemo(() => {
     const districtsByKey = new Map();
-    completeRegistrations.forEach((reg) => {
+    registrations.forEach((reg) => {
       const district = normalizeDistrict(reg.district);
       const key = getDistrictKey(district);
       if (key && !districtsByKey.has(key)) districtsByKey.set(key, district);
     });
     return [...districtsByKey.values()].sort((a, b) => a.localeCompare(b, "en"));
-  }, [completeRegistrations]);
+  }, [registrations]);
 
   const selectedDistrictKeys = useMemo(
     () => new Set(selectedDistricts.map(getDistrictKey)),
@@ -84,7 +86,7 @@ const EkalMahilaDetailsSociety2026_27 = () => {
 
   const filteredRegistrations = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    return completeRegistrations.filter((reg) => {
+    return registrations.filter((reg) => {
       const matchesDistrict =
         selectedDistrictKeys.size === 0 ||
         selectedDistrictKeys.has(getDistrictKey(reg.district));
@@ -107,24 +109,23 @@ const EkalMahilaDetailsSociety2026_27 = () => {
         .toLowerCase();
       return matchesDistrict && (!query || searchable.includes(query));
     });
-  }, [completeRegistrations, selectedDistrictKeys, searchTerm]);
+  }, [registrations, selectedDistrictKeys, searchTerm]);
 
   const counts = useMemo(() => {
-    const total = completeRegistrations.length;
-    const dpoPending = completeRegistrations.filter(
-      (reg) => !reg.dpo_status
+    const dpoApproved = dpoApprovedRegistrations;
+    const societyReviewed = dpoApproved.filter(
+      (reg) => Boolean(String(getSocietyStatus(reg)).trim())
     ).length;
-    const societyReviewed = completeRegistrations.filter(
-      (reg) => Boolean(String(reg.society_status || "").trim())
-    ).length;
-    const societyPending = completeRegistrations.filter(
-      (reg) => Boolean(String(reg.dpo_status || "").trim()) && !String(reg.society_status || "").trim()
-    ).length;
-    const dpoReviewed = completeRegistrations.filter(
-      (reg) => Boolean(String(reg.dpo_status || "").trim())
-    ).length;
-    return { total, dpoPending, dpoReviewed, societyPending, societyReviewed };
-  }, [completeRegistrations]);
+    const societyPending = dpoApproved.length - societyReviewed;
+    return {
+      total: dpoApproved.length,
+      eligible: dpoApproved.length,
+      societyPending,
+      societyReviewed,
+      societyApproved: dpoApproved.filter((reg) => normalizeStatus(getSocietyStatus(reg)) === "approved").length,
+      societyRejected: dpoApproved.filter((reg) => normalizeStatus(getSocietyStatus(reg)) === "rejected").length,
+    };
+  }, [dpoApprovedRegistrations]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -143,9 +144,8 @@ const EkalMahilaDetailsSociety2026_27 = () => {
       try {
         setLoading(true);
         setLoadError("");
-        const data = await requestWithSession(
-          `director/mahila-registrations?session=${encodeURIComponent(selectedSession)}`
-        );
+        const endpoint = `${SOCIETY_LIST_ENDPOINT}?session=${encodeURIComponent(selectedSession)}`;
+        const data = await requestWithSession(endpoint);
         if (data.success !== true || !Array.isArray(data.data)) {
           throw new Error(
             data.message || data.detail || data.error || "Failed to load registrations."
@@ -169,7 +169,70 @@ const EkalMahilaDetailsSociety2026_27 = () => {
 
   const handleViewDetails = (registration) => {
     setSelectedRegistration(registration);
+    setSocietyStatus(getSocietyStatus(registration));
+    setSocietyRemark(getSocietyRemark(registration));
+    setDecisionMessage("");
+    setDecisionError("");
     setShowModal(true);
+  };
+
+  const getWordCount = (value) => String(value || "").trim().split(/\s+/).filter(Boolean).length;
+
+  const decisionOptions = [
+    { value: "approved", label: "संस्तुति की जाती है" },
+    { value: "rejected", label: "अस्वीकृत किया जाता है" },
+    { value: "edit", label: "सुधार हेतु वापस किया जाना है" },
+  ];
+
+  const getDecisionLabel = (status) =>
+    decisionOptions.find((option) => option.value === status)?.label || status || "-";
+
+  const handleSaveSocietyDecision = async () => {
+    if (!selectedRegistration?.id) return;
+    const words = getWordCount(societyRemark);
+    if (!societyStatus) {
+      setDecisionError("कृपया आवेदन के संबंध में निर्णय चुनें।");
+      return;
+    }
+    if (words < 10 || words > 250) {
+      setDecisionError("टिप्पणी 10 से 250 शब्दों के बीच होनी चाहिए।");
+      return;
+    }
+
+    try {
+      setSavingDecision(true);
+      setDecisionError("");
+      setDecisionMessage("");
+      const endpoint = `${SOCIETY_LIST_ENDPOINT}?session=${encodeURIComponent(selectedSession)}`;
+      const response = await requestWithSession(endpoint, {
+        method: "PUT",
+        body: {
+          registration_id: selectedRegistration.id,
+          society_status: societyStatus,
+          society_remark: societyRemark.trim(),
+        },
+      });
+      if (response?.success === false) {
+        throw new Error(response.message || response.detail || "निर्णय सहेजा नहीं जा सका।");
+      }
+
+      const refreshed = await requestWithSession(endpoint);
+      if (refreshed?.success !== true || !Array.isArray(refreshed.data)) {
+        throw new Error(refreshed.message || refreshed.detail || "निर्णय सहेज दिया गया, लेकिन नवीनतम स्थिति लोड नहीं हुई।");
+      }
+      const updated = refreshed.data.find((item) => Number(item.id) === Number(selectedRegistration.id));
+      if (!updated) throw new Error("GET response में अपडेट किया गया आवेदन नहीं मिला।");
+
+      setRegistrations(refreshed.data);
+      setSelectedRegistration(updated);
+      setSocietyStatus(getSocietyStatus(updated));
+      setSocietyRemark(getSocietyRemark(updated));
+      setDecisionMessage("Society का निर्णय सफलतापूर्वक सहेज दिया गया।");
+    } catch (error) {
+      setDecisionError(error.message || "निर्णय सहेजने में समस्या हुई।");
+    } finally {
+      setSavingDecision(false);
+    }
   };
 
   const formatDate = (dateString) => {
@@ -298,9 +361,9 @@ const EkalMahilaDetailsSociety2026_27 = () => {
           <Container fluid className="dashboard-box society-dashboard-box">
             <div className="society-page-heading">
               <div>
-                <span className="society-eyebrow">APPLICATION MANAGEMENT</span>
-                <h1>Society Applications</h1>
-                <p>Review completed applications and track Society decisions.</p>
+                <span className="society-eyebrow">SOCIETY REVIEW PANEL · {selectedSession}</span>
+                <h1>Mahila Registrations</h1>
+                <p>GET API से प्राप्त सभी आवेदन यहां दिखाए जाते हैं। Society का निर्णय केवल DPO द्वारा स्वीकृत आवेदनों के लिए दर्ज करें।</p>
               </div>
               <div className="society-toolbar">
                 <details className="society-district-filter">
@@ -349,30 +412,18 @@ const EkalMahilaDetailsSociety2026_27 = () => {
               </div>
             </div>
 
-            <div className="society-summary-grid">
-              <div className="society-summary-card society-card-dpo-pending">
-                <span className="society-summary-icon">D</span>
-                <div><span className="society-summary-label">DPO Pending</span><strong>{counts.dpoPending}</strong></div>
-              </div>
-              <div className="society-summary-card society-card-reviewed">
-                <span className="society-summary-icon">✓</span>
-                <div><span className="society-summary-label">DPO Reviewed</span><strong>{counts.dpoReviewed}</strong></div>
-              </div>
-              <div className="society-summary-card society-card-society-pending">
-                <span className="society-summary-icon">S</span>
-                <div><span className="society-summary-label">Society Pending</span><strong>{counts.societyPending}</strong></div>
-              </div>
-              <div className="society-summary-card society-card-society-reviewed">
-                <span className="society-summary-icon">✓</span>
-                <div><span className="society-summary-label">Society Reviewed</span><strong>{counts.societyReviewed}</strong></div>
-              </div>
+            <div className="society-stat-grid">
+              <div className="society-stat-card society-stat-total"><span className="society-stat-icon">▦</span><div><small>DPO द्वारा स्वीकृत आवेदन</small><strong>{counts.total}</strong></div></div>
+              <div className="society-stat-card"><span className="society-stat-icon">◷</span><div><small>Society निर्णय लंबित</small><strong>{counts.societyPending}</strong></div></div>
+              <div className="society-stat-card"><span className="society-stat-icon">✓</span><div><small>Society द्वारा समीक्षा</small><strong>{counts.societyReviewed}</strong></div></div>
+              <div className="society-stat-card"><span className="society-stat-icon">★</span><div><small>Society द्वारा स्वीकृत</small><strong>{counts.societyApproved}</strong></div></div>
             </div>
 
-            <div className="society-table-panel">
+            <div className="society-table-card">
               <div className="society-table-heading">
                 <div>
                   <h2>Application Records</h2>
-                  <p>Showing {filteredRegistrations.length} of {completeRegistrations.length} completed applications</p>
+                  <p>Showing {filteredRegistrations.length} of {registrations.length} applications received from GET API</p>
                 </div>
                 <span className="society-record-count">{filteredRegistrations.length} Records</span>
               </div>
@@ -380,19 +431,19 @@ const EkalMahilaDetailsSociety2026_27 = () => {
               {loading ? (
                 <div className="society-state-panel">
                   <div className="spinner-border text-primary" role="status" />
-                  <span>Loading completed applications...</span>
+                  <span>Loading applications...</span>
                 </div>
               ) : loadError ? (
                 <div className="alert alert-danger m-3" role="alert">{loadError}</div>
               ) : filteredRegistrations.length === 0 ? (
                 <div className="society-state-panel">
                   <div className="society-empty-icon">—</div>
-                  <strong>No completed applications found</strong>
-                  <span>Try changing the district filter or search term.</span>
+                  <strong>No applications found</strong>
+                  <span>Only applications approved by DPO are displayed here. Try changing the district filter or search term.</span>
                 </div>
               ) : (
                 <div className="table-responsive society-table-wrap">
-                  <Table className="society-applications-table align-middle mb-0">
+                  <Table className="society-registration-table align-middle mb-0">
                     <thead>
                       <tr>
                         <th>#</th>
@@ -427,10 +478,10 @@ const EkalMahilaDetailsSociety2026_27 = () => {
                           <td>{displayValue(reg.application_step_4?.business_name || reg.application_step_2?.business)}</td>
                           <td>{displayValue(reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost)}</td>
                           <td>{renderStatus("Complete")}</td>
-                          <td>{renderStatus(reg.dpo_status)}</td>
-                          <td className="society-remark-cell" title={reg.dpo_remark || "-"}>{displayValue(reg.dpo_remark)}</td>
-                          <td>{renderStatus(reg.society_status)}</td>
-                          <td className="society-remark-cell" title={reg.society_remark || "-"}>{displayValue(reg.society_remark)}</td>
+                          <td>{renderStatus(getDecisionLabel(getDpoStatus(reg)))}</td>
+                          <td className="society-remark-cell" title={getDpoRemark(reg) || "-"}>{displayValue(getDpoRemark(reg))}</td>
+                          <td>{getSocietyStatus(reg) ? renderStatus(getDecisionLabel(getSocietyStatus(reg))) : renderStatus("Pending")}</td>
+                          <td className="society-remark-cell" title={getSocietyRemark(reg) || "-"}>{displayValue(getSocietyRemark(reg))}</td>
                           <td>
                             <Button
                               variant="outline-primary"
@@ -479,6 +530,7 @@ const EkalMahilaDetailsSociety2026_27 = () => {
         </Modal.Header>
         <Modal.Body>
           {selectedRegistration && (
+            <>
             <article className="application-preview-sheet">
               <header className="application-preview-hero">
                 <div className="application-preview-photo">
@@ -502,6 +554,30 @@ const EkalMahilaDetailsSociety2026_27 = () => {
               </header>
               {getApplicationPreviewSections(selectedRegistration).map(renderSection)}
             </article>
+            {normalizeStatus(getDpoStatus(selectedRegistration)) === "approved" && (
+              <section className="society-decision-panel">
+                <div className="society-decision-heading">
+                  <span className="society-decision-step">SOC</span>
+                  <div><h3>आवेदन के संबंध में Society का निर्णय</h3><p>DPO द्वारा स्वीकृत पूर्ण आवेदन का परीक्षण करके अपना निर्णय और टिप्पणी दर्ज करें।</p></div>
+                </div>
+                <div className="society-decision-form">
+                  <label htmlFor="society-decision-status">निर्णय चुनें <span>*</span></label>
+                  <select id="society-decision-status" className="form-select" value={societyStatus} onChange={(event) => { setSocietyStatus(event.target.value); setDecisionError(""); setDecisionMessage(""); }}>
+                    <option value="">निर्णय चुनें</option>
+                    {decisionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                  <div className="society-remark-label-row"><label htmlFor="society-decision-remark">निर्णय के संबंध में टिप्पणी दर्ज करें <span>*</span></label><small>{getWordCount(societyRemark)} / 250 शब्द</small></div>
+                  <textarea id="society-decision-remark" className="form-control society-decision-textarea" rows={5} value={societyRemark} maxLength={4000} onChange={(event) => { setSocietyRemark(event.target.value); setDecisionError(""); setDecisionMessage(""); }} placeholder="निर्णय के समर्थन में विस्तृत टिप्पणी लिखें (10 से 250 शब्द)..." />
+                  <div className={`society-live-validation ${getWordCount(societyRemark) >= 10 && getWordCount(societyRemark) <= 250 ? "is-valid" : "is-invalid"}`}>
+                    {getWordCount(societyRemark) < 10 ? `कम से कम ${10 - getWordCount(societyRemark)} शब्द और लिखें।` : getWordCount(societyRemark) > 250 ? `${getWordCount(societyRemark) - 250} शब्द कम करें।` : "टिप्पणी की शब्द सीमा सही है।"}
+                  </div>
+                  {decisionError && <div className="alert alert-danger py-2 mt-3 mb-0">{decisionError}</div>}
+                  {decisionMessage && <div className="alert alert-success py-2 mt-3 mb-0">{decisionMessage}</div>}
+                  <div className="society-decision-actions"><Button variant="primary" onClick={handleSaveSocietyDecision} disabled={savingDecision || !societyStatus || getWordCount(societyRemark) < 10 || getWordCount(societyRemark) > 250}>{savingDecision ? "सहेजा जा रहा है..." : "निर्णय सहेजें"}</Button></div>
+                </div>
+              </section>
+            )}
+            </>
           )}
         </Modal.Body>
         <Modal.Footer>

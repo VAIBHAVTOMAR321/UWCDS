@@ -431,3 +431,302 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Society review dashboard: aligned with the DPO review layout */
+.society-dashboard-box {
+  padding: 22px !important;
+  color: #203247;
+}
+.society-page-heading {
+  align-items: flex-start;
+}
+.society-page-heading h1 {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.society-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.society-stat-card {
+  min-height: 92px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 18px;
+  background: #fff;
+  border: 1px solid #e4ebf2;
+  border-radius: 13px;
+  box-shadow: 0 4px 15px rgba(27, 55, 82, 0.045);
+}
+.society-stat-total {
+  background: linear-gradient(135deg, #f0f7ff, #fff);
+  border-color: #d7e8f8;
+}
+.society-stat-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #2875b4;
+  background: #e8f2fc;
+  font-size: 22px;
+  font-weight: 800;
+}
+.society-stat-card small {
+  display: block;
+  color: #738397;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.society-stat-card strong {
+  display: block;
+  color: #17324d;
+  font-size: 25px;
+  line-height: 1.1;
+  font-weight: 800;
+}
+.society-table-card {
+  background: #fff;
+  border: 1px solid #e3eaf1;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 5px 18px rgba(26, 53, 78, 0.045);
+}
+.society-table-heading {
+  padding: 17px 19px;
+  border-bottom: 1px solid #e8eef4;
+}
+.society-table-heading h2 {
+  font-size: 15px;
+  font-weight: 800;
+}
+.society-table-wrap {
+  max-height: calc(100vh - 390px);
+  min-height: 220px;
+  overflow: auto;
+}
+.society-registration-table {
+  min-width: 1500px;
+  margin: 0 !important;
+  font-size: 12px;
+  color: #42566b;
+  border-collapse: separate !important;
+  border-spacing: 0;
+}
+.society-registration-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #edf4fa !important;
+  color: #294a67;
+  border: 0 !important;
+  border-bottom: 1px solid #dce7f0 !important;
+  padding: 13px 11px !important;
+  white-space: nowrap;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  font-weight: 800;
+}
+.society-registration-table tbody td {
+  padding: 12px 11px !important;
+  border-color: #edf1f5 !important;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.society-registration-table tbody tr:nth-child(even) {
+  background: #fbfdff;
+}
+.society-registration-table tbody tr:hover {
+  background: #f2f8fd;
+}
+.society-state-panel {
+  min-height: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #8190a0;
+  text-align: center;
+}
+.society-state-panel p {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.society-state-panel strong {
+  color: #35516b;
+  margin-top: 10px;
+  font-size: 16px;
+}
+
+/* Society decision panel appears after the application preview. */
+.society-decision-panel {
+  margin: 26px 0 4px;
+  padding: 22px;
+  border: 1px solid #dce8f2;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #f8fbfe, #fff);
+  page-break-inside: avoid;
+}
+.society-decision-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e5edf4;
+  margin-bottom: 17px;
+}
+.society-decision-step {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  border-radius: 12px;
+  background: #e3f0fb;
+  color: #236da8;
+  font-size: 13px;
+  font-weight: 850;
+}
+.society-decision-heading h3 {
+  margin: 0;
+  color: #193b59;
+  font-size: 17px;
+  font-weight: 800;
+}
+.society-decision-heading p {
+  margin: 4px 0 0;
+  color: #7b8a99;
+  font-size: 12px;
+}
+.society-decision-form {
+  max-width: 850px;
+}
+.society-decision-form > label,
+.society-remark-label-row label {
+  display: block;
+  margin-bottom: 7px;
+  color: #304b64;
+  font-size: 12px;
+  font-weight: 750;
+}
+.society-decision-form label span {
+  color: #d44949;
+}
+.society-decision-form .form-select,
+.society-decision-textarea {
+  border-color: #d7e2ec;
+  border-radius: 9px;
+  font-size: 13px;
+  box-shadow: none;
+}
+.society-decision-form .form-select:focus,
+.society-decision-textarea:focus {
+  border-color: #6ba4d1;
+  box-shadow: 0 0 0 3px rgba(59, 130, 190, 0.11);
+}
+.society-remark-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 17px;
+}
+.society-remark-label-row label {
+  margin: 0 0 7px;
+}
+.society-remark-label-row small {
+  color: #71859a;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.society-decision-textarea {
+  min-height: 125px;
+  resize: vertical;
+}
+.society-live-validation {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.society-live-validation.is-valid {
+  color: #21845b;
+}
+.society-live-validation.is-invalid {
+  color: #c17a27;
+}
+.society-decision-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.society-decision-actions .btn {
+  min-width: 145px;
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-size: 12px;
+  font-weight: 750;
+  background: #236fae;
+  border-color: #236fae;
+}
+.society-decision-actions .btn:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 1100px) {
+  .society-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .society-table-wrap {
+    max-height: none;
+  }
+}
+@media (max-width: 640px) {
+  .society-dashboard-box {
+    padding: 12px !important;
+  }
+  .society-page-heading h1 {
+    font-size: 21px;
+  }
+  .society-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .society-stat-card {
+    min-height: 78px;
+    padding: 12px;
+    gap: 9px;
+  }
+  .society-stat-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+    font-size: 18px;
+  }
+  .society-stat-card strong {
+    font-size: 21px;
+  }
+  .society-decision-panel {
+    padding: 15px;
+  }
+  .society-decision-heading h3 {
+    font-size: 15px;
+  }
+  .society-remark-label-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+}
+@media print {
+  .society-decision-panel {
+    background: #fff !important;
+    border: 1px solid #bbb !important;
+  }
+}
