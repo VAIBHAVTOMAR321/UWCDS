@@ -277,75 +277,77 @@ const [remarkContent, setRemarkContent] = useState('');
                 </div>
               </div>
 
-             {loading ? (
-               <div className="text-center py-5">
-                 <div className="spinner-border text-primary" role="status">
-                   <span className="visually-hidden">Loading...</span>
-                 </div>
-               </div>
-              ) : loadError ? (
-                 <div className="alert alert-danger" role="alert">{loadError}</div>
-              ) : filteredRegistrations.length === 0 ? (
-                <div className="text-center py-5 text-muted">
-                  No registrations found
+              {loading ? (
+                <div className="text-center py-5">
+                  <div className="spinner-border text-primary" role="status">
+                    <span className="visually-hidden">Loading...</span>
+                  </div>
                 </div>
-              ) : (
-                <div className="table-responsive">
-                  <Table striped bordered hover className="align-middle">
+               ) : loadError ? (
+                  <div className="alert alert-danger" role="alert">{loadError}</div>
+               ) : filteredRegistrations.length === 0 ? (
+                 <div className="text-center py-5 text-muted">
+                   No registrations found
+                 </div>
+               ) : (
+              <div className="it-table-card" style={{ background: '#fff', borderRadius: '12px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03)', border: '1px solid #f1f5f9', overflow: 'hidden', marginTop: '1rem' }}>
+                <div className="it-table-heading" style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
+                  <div>
+                    <h5 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: '#0f172a' }}>आवेदन सूची</h5>
+                    <span style={{ fontSize: '0.85rem', color: '#64748b', display: 'block', marginTop: '0.25rem' }}>{filteredRegistrations.length} रिकॉर्ड प्रदर्शित</span>
+                  </div>
+                </div>
+                <div className="it-table-wrap" style={{ overflowX: 'auto' }}>
+                  <Table className="align-middle it-registration-table" striped bordered hover style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                     <thead className="table-light">
-                      <tr>
-<th>#</th>
-<th>Name</th>
-<th>Mobile</th>
-<th>Aadhaar</th>
-<th>District</th>
-<th>Guardian</th>
-<th>Village / Ward</th>
-<th>Category</th>
-<th>Business</th>
-<th>Project Cost</th>
-<th>Form Status</th>
-<th>DPO Status</th>
-<th>DPO Remark</th>
-<th>Society Status</th>
-<th>Society Remark</th>
-<th>Action</th>
+                      <tr style={{ background: '#f8fafc' }}>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>#</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Name</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Mobile</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Aadhaar</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>District</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Guardian</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Village / Ward</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Category</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Business</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Project Cost</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Form Status</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>DPO Status</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>DPO Remark</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Society Status</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Society Remark</th>
+                        <th style={{ fontSize: '0.75rem', fontWeight: '600', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.75rem', borderBottom: '2px solid #e2e8f0' }}>Action</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody style={{ fontSize: '0.85rem' }}>
                       {filteredRegistrations.map((reg, index) => (
-                       <tr key={reg.id}>
-                         <td>{index + 1}</td>
-                         <td>{reg.mahila_name || reg.user?.username || '-'}</td>
-                         <td>{reg.mobile || reg.user?.phone || '-'}</td>
-                         <td>{reg.adhar_no || '-'}</td>
-                         <td>{reg.district || '-'}</td>
-                         <td>{reg.application_step_1?.guardian_name || '-'}</td>
-                         <td>{reg.application_step_1?.village_ward || '-'}</td>
-                         <td>{reg.application_step_2?.category || '-'}</td>
-<td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
-<td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
-<td><span className={`badge ${getStatusBadge(registrationStatus(reg))}`}>{registrationStatus(reg)}</span></td>
-<td><span className={`badge dpo-status-pill ${getDpoStatus(reg) === 'approved' ? 'bg-success' : getDpoStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getDpoStatus(reg)) || 'Pending'}</span></td>
-<td className="dpo-remark-cell" title={getDpoRemark(reg) || ''} onClick={() => handleViewRemark(getDpoRemark(reg))}>{getDpoRemark(reg) || '-'}</td>
-<td><span className={`badge dpo-status-pill ${getSocietyStatus(reg) === 'approved' ? 'bg-success' : getSocietyStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getSocietyStatus(reg)) || 'Pending'}</span></td>
-<td className="dpo-remark-cell" title={getSocietyRemark(reg) || ''} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{getSocietyRemark(reg) || '-'}</td>
-<td>
-  <Button 
-    variant="outline-primary" 
-    size="sm"
-    onClick={() => handleViewDetails(reg)}
-  >
-    View Details
-  </Button>
-</td>
+                       <tr key={reg.id} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.2s' }}>
+                          <td className="it-row-number" style={{ padding: '0.75rem', fontWeight: '600', color: '#64748b' }}>{index + 1}</td>
+                          <td className="it-applicant-cell" style={{ padding: '0.75rem', fontWeight: '500', color: '#0f172a' }}>{reg.mahila_name || reg.user?.username || '-'}</td>
+                          <td style={{ padding: '0.75rem', color: '#334155' }}>{reg.mobile || reg.user?.phone || '-'}</td>
+                          <td style={{ padding: '0.75rem', color: '#334155' }}>{reg.adhar_no || '-'}</td>
+                          <td style={{ padding: '0.75rem', color: '#334155' }}>{reg.district || '-'}</td>
+                          <td style={{ padding: '0.75rem', color: '#334155' }}>{reg.application_step_1?.guardian_name || '-'}</td>
+                          <td style={{ padding: '0.75rem', color: '#334155' }}>{reg.application_step_1?.village_ward || '-'}</td>
+                          <td style={{ padding: '0.75rem', color: '#334155' }}>{reg.application_step_2?.category || '-'}</td>
+                          <td style={{ padding: '0.75rem', color: '#334155' }}>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
+                          <td style={{ padding: '0.75rem', color: '#334155' }}>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
+                          <td style={{ padding: '0.75rem' }}><span className={`badge ${getStatusBadge(registrationStatus(reg))}`}>{registrationStatus(reg)}</span></td>
+                          <td style={{ padding: '0.75rem' }}><span className={`badge dpo-status-pill ${getDpoStatus(reg) === 'approved' ? 'bg-success' : getDpoStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getDpoStatus(reg)) || 'Pending'}</span></td>
+                          <td className="dpo-remark-cell" style={{ padding: '0.75rem', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }} title={getDpoRemark(reg) || ''} onClick={() => handleViewRemark(getDpoRemark(reg))}>{getDpoRemark(reg) || '-'}</td>
+                          <td style={{ padding: '0.75rem' }}><span className={`badge dpo-status-pill ${getSocietyStatus(reg) === 'approved' ? 'bg-success' : getSocietyStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getSocietyStatus(reg)) || 'Pending'}</span></td>
+                          <td className="dpo-remark-cell" style={{ padding: '0.75rem', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }} title={getSocietyRemark(reg) || ''} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{getSocietyRemark(reg) || '-'}</td>
+                          <td style={{ padding: '0.75rem' }}>
+                            <Button variant="outline-primary" size="sm" className="it-view-button" onClick={() => handleViewDetails(reg)} style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>View Details</Button>
+                          </td>
                        </tr>
-                     ))}
-                   </tbody>
-                 </Table>
-               </div>
-             )}
-           </Container>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              </div>
+            )}
+            </Container>
          </div>
        </div>
 
