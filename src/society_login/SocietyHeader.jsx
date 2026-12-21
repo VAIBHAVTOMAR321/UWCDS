@@ -68,7 +68,7 @@ function SocietyHeader({ toggleSidebar, searchTerm, setSearchTerm }) {
 
 
     const getDisplayName = () => {
-      return userDetails.full_name ||"Admin";
+      return userDetails.full_name ||"Society";
     };
 
   // Function to fetch user data with auth handling
