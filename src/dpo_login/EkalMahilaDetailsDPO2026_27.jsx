@@ -49,6 +49,8 @@ const EkalMahilaDetailsDPO2026_27 = () => {
   const [savingDecision, setSavingDecision] = useState(false);
   const [decisionMessage, setDecisionMessage] = useState('');
   const [decisionError, setDecisionError] = useState('');
+const [showRemarkModal, setShowRemarkModal] = useState(false);
+const [remarkContent, setRemarkContent] = useState('');
 
   const uniqueDistricts = useMemo(() => {
     const districtsByKey = new Map();
@@ -119,6 +121,11 @@ const EkalMahilaDetailsDPO2026_27 = () => {
     setDecisionMessage('');
     setDecisionError('');
     setShowModal(true);
+  };
+
+  const handleViewRemark = (remark) => {
+    setRemarkContent(remark || '');
+    setShowRemarkModal(true);
   };
 
   const formatDate = (dateString) => {
@@ -367,9 +374,9 @@ const EkalMahilaDetailsDPO2026_27 = () => {
                              <td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
                              <td><span className={`badge dpo-status-pill ${getStatusBadge(registrationStatus(reg))}`}>{registrationStatus(reg)}</span></td>
                              <td>{getDpoStatus(reg) ? <span className={`badge dpo-status-pill ${getDpoStatus(reg) === 'approved' ? 'bg-success' : getDpoStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getDpoStatus(reg))}</span> : <span className="dpo-muted-value">Pending</span>}</td>
-                             <td className="dpo-remark-cell" title={getDpoRemark(reg)}>{getDpoRemark(reg) || '-'}</td>
+                             <td className="dpo-remark-cell" title={getDpoRemark(reg) || ''} onClick={() => handleViewRemark(getDpoRemark(reg))}>{getDpoRemark(reg) || '-'}</td>
 <td>{getSocietyStatus(reg) ? <span className={`badge dpo-status-pill ${getSocietyStatus(reg) === 'approved' ? 'bg-success' : getSocietyStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getSocietyStatus(reg))}</span> : <span className="dpo-muted-value">Pending</span>}</td>
-<td className="dpo-remark-cell" title={getSocietyRemark(reg)}>{getSocietyRemark(reg) || '-'}</td>
+<td className="dpo-remark-cell" title={getSocietyRemark(reg) || ''} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{getSocietyRemark(reg) || '-'}</td>
                              <td><Button variant="outline-primary" size="sm" className="dpo-view-button" onClick={() => handleViewDetails(reg)}>View Details</Button></td>
                            </tr>
                          ))}
@@ -448,8 +455,19 @@ const EkalMahilaDetailsDPO2026_27 = () => {
          <Modal.Footer>
            <Button variant="secondary" onClick={() => setShowModal(false)}>Close</Button>
          </Modal.Footer>
-       </Modal>
-     </div>
+        </Modal>
+        <Modal show={showRemarkModal} onHide={() => setShowRemarkModal(false)} size="lg" centered className="application-preview-print-modal" dialogClassName="application-preview-secretary">
+          <Modal.Header closeButton>
+            <Modal.Title>पूर्ण टिप्पणी</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <div className="dpo-remark-modal-body">{remarkContent || '-'}</div>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowRemarkModal(false)}>Close</Button>
+          </Modal.Footer>
+        </Modal>
+      </div>
    );
  };
 

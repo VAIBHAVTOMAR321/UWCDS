@@ -29,6 +29,10 @@ const normalizeDistrict = (district) =>
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
 
 const normalizeStatus = (value) => String(value || "").trim().toLowerCase();
+const getDpoStatus = (registration) => registration?.dpo_status || registration?.application_step_4?.dpo_status || '';
+const getDpoRemark = (registration) => registration?.dpo_remark || registration?.application_step_4?.dpo_remark || '';
+const getSocietyStatus = (registration) => registration?.society_status || registration?.application_step_4?.society_status || '';
+const getSocietyRemark = (registration) => registration?.society_remark || registration?.application_step_4?.society_remark || '';
 const isFormComplete = (registration) => {
   const status = normalizeStatus(
     registration?.application_step_4?.status ||
@@ -57,9 +61,11 @@ const EkalMahilaDetailsDirector2026_27 = () => {
   const [selectedSession] = useState(getSelectedApplicationSession);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [selectedRegistration, setSelectedRegistration] = useState(null);
-  const [showModal, setShowModal] = useState(false);
-  const [selectedDistricts, setSelectedDistricts] = useState([]);
+const [selectedRegistration, setSelectedRegistration] = useState(null);
+const [showModal, setShowModal] = useState(false);
+const [showRemarkModal, setShowRemarkModal] = useState(false);
+const [remarkContent, setRemarkContent] = useState('');
+const [selectedDistricts, setSelectedDistricts] = useState([]);
 
   // Only complete applications are included in this director view.
   const completeRegistrations = useMemo(
@@ -112,16 +118,16 @@ const EkalMahilaDetailsDirector2026_27 = () => {
   const counts = useMemo(() => {
     const total = completeRegistrations.length;
     const dpoPending = completeRegistrations.filter(
-      (reg) => !reg.dpo_status
+      (reg) => !getDpoStatus(reg)
     ).length;
     const societyReviewed = completeRegistrations.filter(
-      (reg) => Boolean(String(reg.society_status || "").trim())
+      (reg) => Boolean(String(getSocietyStatus(reg) || "").trim())
     ).length;
     const societyPending = completeRegistrations.filter(
-      (reg) => Boolean(String(reg.dpo_status || "").trim()) && !String(reg.society_status || "").trim()
+      (reg) => Boolean(String(getDpoStatus(reg) || "").trim()) && !String(getSocietyStatus(reg) || "").trim()
     ).length;
     const dpoReviewed = completeRegistrations.filter(
-      (reg) => Boolean(String(reg.dpo_status || "").trim())
+      (reg) => Boolean(String(getDpoStatus(reg) || "").trim())
     ).length;
     return { total, dpoPending, dpoReviewed, societyPending, societyReviewed };
   }, [completeRegistrations]);
@@ -170,6 +176,11 @@ const EkalMahilaDetailsDirector2026_27 = () => {
   const handleViewDetails = (registration) => {
     setSelectedRegistration(registration);
     setShowModal(true);
+  };
+
+  const handleViewRemark = (remark) => {
+    setRemarkContent(remark || '');
+    setShowRemarkModal(true);
   };
 
   const formatDate = (dateString) => {
@@ -427,10 +438,10 @@ const EkalMahilaDetailsDirector2026_27 = () => {
                           <td>{displayValue(reg.application_step_4?.business_name || reg.application_step_2?.business)}</td>
                           <td>{displayValue(reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost)}</td>
                           <td>{renderStatus("Complete")}</td>
-                          <td>{renderStatus(reg.dpo_status)}</td>
-                          <td className="director-remark-cell" title={reg.dpo_remark || "-"}>{displayValue(reg.dpo_remark)}</td>
-                          <td>{renderStatus(reg.society_status)}</td>
-                          <td className="director-remark-cell" title={reg.society_remark || "-"}>{displayValue(reg.society_remark)}</td>
+<td>{renderStatus(getDpoStatus(reg))}</td>
+<td className="director-remark-cell" title={getDpoRemark(reg) || "-"} onClick={() => handleViewRemark(getDpoRemark(reg))}>{displayValue(getDpoRemark(reg))}</td>
+<td>{renderStatus(getSocietyStatus(reg))}</td>
+<td className="director-remark-cell" title={getSocietyRemark(reg) || "-"} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{displayValue(getSocietyRemark(reg))}</td>
                           <td>
                             <Button
                               variant="outline-primary"
@@ -507,8 +518,19 @@ const EkalMahilaDetailsDirector2026_27 = () => {
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowModal(false)}>Close</Button>
         </Modal.Footer>
-      </Modal>
-    </div>
+        </Modal>
+        <Modal show={showRemarkModal} onHide={() => setShowRemarkModal(false)} size="lg" centered className="application-preview-print-modal director-preview-modal" dialogClassName="application-preview-secretary director-preview-dialog">
+          <Modal.Header closeButton>
+            <Modal.Title>पूर्ण टिप्पणी</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <div className="dpo-remark-modal-body">{remarkContent || '-'}</div>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowRemarkModal(false)}>Close</Button>
+          </Modal.Footer>
+        </Modal>
+      </div>
   );
 };
 

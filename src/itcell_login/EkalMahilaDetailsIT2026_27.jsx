@@ -19,6 +19,14 @@ const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
 const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
+const getDpoStatus = (registration) => registration?.dpo_status || registration?.application_step_4?.dpo_status || '';
+const getDpoRemark = (registration) => registration?.dpo_remark || registration?.application_step_4?.dpo_remark || '';
+const getSocietyStatus = (registration) => registration?.society_status || registration?.application_step_4?.society_status || '';
+const getSocietyRemark = (registration) => registration?.society_remark || registration?.application_step_4?.society_remark || '';
+const getDecisionLabel = (status) => {
+  const labels = { approved: 'संस्तुति की जाती है', rejected: 'अस्वीकृत किया जाता है', edit: 'सुधार हेतु वापस किया जाना है' };
+  return labels[status] || status || '-';
+};
 
 const EkalMahilaDetailsIT2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -38,6 +46,8 @@ const EkalMahilaDetailsIT2026_27 = () => {
   const [loadError, setLoadError] = useState('');
   const [selectedRegistration, setSelectedRegistration] = useState(null);
   const [showModal, setShowModal] = useState(false);
+const [showRemarkModal, setShowRemarkModal] = useState(false);
+const [remarkContent, setRemarkContent] = useState('');
 
   const uniqueDistricts = useMemo(() => {
     const districtsByKey = new Map();
@@ -102,6 +112,11 @@ const EkalMahilaDetailsIT2026_27 = () => {
   const handleViewDetails = (registration) => {
     setSelectedRegistration(registration);
     setShowModal(true);
+  };
+
+  const handleViewRemark = (remark) => {
+    setRemarkContent(remark || '');
+    setShowRemarkModal(true);
   };
 
   const formatDate = (dateString) => {
@@ -279,18 +294,22 @@ const EkalMahilaDetailsIT2026_27 = () => {
                   <Table striped bordered hover className="align-middle">
                     <thead className="table-light">
                       <tr>
-                        <th>#</th>
-                        <th>Name</th>
-                        <th>Mobile</th>
-                        <th>Aadhaar</th>
-                        <th>District</th>
-                        <th>Guardian</th>
-                        <th>Village / Ward</th>
-                        <th>Category</th>
-                        <th>Business</th>
-                        <th>Project Cost</th>
-                        <th>Status</th>
-                        <th>Action</th>
+<th>#</th>
+<th>Name</th>
+<th>Mobile</th>
+<th>Aadhaar</th>
+<th>District</th>
+<th>Guardian</th>
+<th>Village / Ward</th>
+<th>Category</th>
+<th>Business</th>
+<th>Project Cost</th>
+<th>Form Status</th>
+<th>DPO Status</th>
+<th>DPO Remark</th>
+<th>Society Status</th>
+<th>Society Remark</th>
+<th>Action</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -304,22 +323,22 @@ const EkalMahilaDetailsIT2026_27 = () => {
                          <td>{reg.application_step_1?.guardian_name || '-'}</td>
                          <td>{reg.application_step_1?.village_ward || '-'}</td>
                          <td>{reg.application_step_2?.category || '-'}</td>
-                         <td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
-                         <td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
-                         <td>
-                           <span className={`badge ${getStatusBadge(registrationStatus(reg))}`}>
-                             {registrationStatus(reg)}
-                           </span>
-                         </td>
-                         <td>
-                           <Button 
-                             variant="outline-primary" 
-                             size="sm"
-                             onClick={() => handleViewDetails(reg)}
-                           >
-                             View Details
-                           </Button>
-                         </td>
+<td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
+<td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
+<td><span className={`badge ${getStatusBadge(registrationStatus(reg))}`}>{registrationStatus(reg)}</span></td>
+<td><span className={`badge dpo-status-pill ${getDpoStatus(reg) === 'approved' ? 'bg-success' : getDpoStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getDpoStatus(reg)) || 'Pending'}</span></td>
+<td className="dpo-remark-cell" title={getDpoRemark(reg) || ''} onClick={() => handleViewRemark(getDpoRemark(reg))}>{getDpoRemark(reg) || '-'}</td>
+<td><span className={`badge dpo-status-pill ${getSocietyStatus(reg) === 'approved' ? 'bg-success' : getSocietyStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getSocietyStatus(reg)) || 'Pending'}</span></td>
+<td className="dpo-remark-cell" title={getSocietyRemark(reg) || ''} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{getSocietyRemark(reg) || '-'}</td>
+<td>
+  <Button 
+    variant="outline-primary" 
+    size="sm"
+    onClick={() => handleViewDetails(reg)}
+  >
+    View Details
+  </Button>
+</td>
                        </tr>
                      ))}
                    </tbody>
@@ -371,8 +390,19 @@ const EkalMahilaDetailsIT2026_27 = () => {
          <Modal.Footer>
            <Button variant="secondary" onClick={() => setShowModal(false)}>Close</Button>
          </Modal.Footer>
-       </Modal>
-     </div>
+        </Modal>
+        <Modal show={showRemarkModal} onHide={() => setShowRemarkModal(false)} size="lg" centered className="application-preview-print-modal" dialogClassName="application-preview-secretary">
+          <Modal.Header closeButton>
+            <Modal.Title>पूर्ण टिप्पणी</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <div className="dpo-remark-modal-body">{remarkContent || '-'}</div>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowRemarkModal(false)}>Close</Button>
+          </Modal.Footer>
+        </Modal>
+      </div>
    );
  };
 

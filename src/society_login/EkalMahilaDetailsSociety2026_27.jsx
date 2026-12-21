@@ -52,9 +52,11 @@ const EkalMahilaDetailsSociety2026_27 = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selectedRegistration, setSelectedRegistration] = useState(null);
-  const [showModal, setShowModal] = useState(false);
-  const [selectedDistricts, setSelectedDistricts] = useState([]);
-  const [societyStatus, setSocietyStatus] = useState("");
+const [showModal, setShowModal] = useState(false);
+const [showRemarkModal, setShowRemarkModal] = useState(false);
+const [remarkContent, setRemarkContent] = useState('');
+const [selectedDistricts, setSelectedDistricts] = useState([]);
+const [societyStatus, setSocietyStatus] = useState("");
   const [societyRemark, setSocietyRemark] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
   const [decisionMessage, setDecisionMessage] = useState("");
@@ -174,6 +176,11 @@ const EkalMahilaDetailsSociety2026_27 = () => {
     setDecisionMessage("");
     setDecisionError("");
     setShowModal(true);
+  };
+
+  const handleViewRemark = (remark) => {
+    setRemarkContent(remark || '');
+    setShowRemarkModal(true);
   };
 
   const getWordCount = (value) => String(value || "").trim().split(/\s+/).filter(Boolean).length;
@@ -479,9 +486,9 @@ const EkalMahilaDetailsSociety2026_27 = () => {
                           <td>{displayValue(reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost)}</td>
                           <td>{renderStatus("Complete")}</td>
                           <td>{renderStatus(getDecisionLabel(getDpoStatus(reg)))}</td>
-                          <td className="society-remark-cell" title={getDpoRemark(reg) || "-"}>{displayValue(getDpoRemark(reg))}</td>
-                          <td>{getSocietyStatus(reg) ? renderStatus(getDecisionLabel(getSocietyStatus(reg))) : renderStatus("Pending")}</td>
-                          <td className="society-remark-cell" title={getSocietyRemark(reg) || "-"}>{displayValue(getSocietyRemark(reg))}</td>
+<td className="society-remark-cell" title={getDpoRemark(reg) || "-"} onClick={() => handleViewRemark(getDpoRemark(reg))}>{displayValue(getDpoRemark(reg))}</td>
+<td>{getSocietyStatus(reg) ? renderStatus(getDecisionLabel(getSocietyStatus(reg))) : renderStatus("Pending")}</td>
+<td className="society-remark-cell" title={getSocietyRemark(reg) || "-"} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{displayValue(getSocietyRemark(reg))}</td>
                           <td>
                             <Button
                               variant="outline-primary"
@@ -583,8 +590,19 @@ const EkalMahilaDetailsSociety2026_27 = () => {
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowModal(false)}>Close</Button>
         </Modal.Footer>
-      </Modal>
-    </div>
+        </Modal>
+        <Modal show={showRemarkModal} onHide={() => setShowRemarkModal(false)} size="lg" centered className="application-preview-print-modal society-preview-modal" dialogClassName="application-preview-secretary society-preview-dialog">
+          <Modal.Header closeButton>
+            <Modal.Title>पूर्ण टिप्पणी</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <div className="dpo-remark-modal-body">{remarkContent || '-'}</div>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowRemarkModal(false)}>Close</Button>
+          </Modal.Footer>
+        </Modal>
+      </div>
   );
 };
 

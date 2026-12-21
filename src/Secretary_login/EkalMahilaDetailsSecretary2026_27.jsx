@@ -17,6 +17,10 @@ const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
 const normalizeDistrict = (district) => String(district || '').trim().replace(/\s+/g, ' ');
 const getDistrictKey = (district) => normalizeDistrict(district).toLowerCase();
+const getSocietyStatus = (registration) => registration?.society_status || registration?.application_step_4?.society_status || '';
+const getSocietyRemark = (registration) => registration?.society_remark || registration?.application_step_4?.society_remark || '';
+const getDpoStatus = (registration) => registration?.dpo_status || registration?.application_step_4?.dpo_status || '';
+const getDpoRemark = (registration) => registration?.dpo_remark || registration?.application_step_4?.dpo_remark || '';
 
 const EkalMahilaDetailsSecretary2026_27 = () => {
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -35,6 +39,8 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
   const [loadError, setLoadError] = useState('');
   const [selectedRegistration, setSelectedRegistration] = useState(null);
   const [showModal, setShowModal] = useState(false);
+const [showRemarkModal, setShowRemarkModal] = useState(false);
+const [remarkContent, setRemarkContent] = useState('');
 
   const uniqueDistricts = useMemo(() => {
     const districtsByKey = new Map();
@@ -66,10 +72,10 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
 
   const dashboardCounts = useMemo(() => ({
     total: completedRegistrations.length,
-    dpoReviewed: completedRegistrations.filter((reg) => Boolean(reg.dpo_status)).length,
-    dpoPending: completedRegistrations.filter((reg) => !reg.dpo_status).length,
-    societyPending: completedRegistrations.filter((reg) => Boolean(String(reg.dpo_status || '').trim()) && !String(reg.society_status || '').trim()).length,
-    societyReviewed: completedRegistrations.filter((reg) => Boolean(String(reg.society_status || '').trim())).length,
+    dpoReviewed: completedRegistrations.filter((reg) => Boolean(getDpoStatus(reg))).length,
+    dpoPending: completedRegistrations.filter((reg) => !getDpoStatus(reg)).length,
+    societyPending: completedRegistrations.filter((reg) => Boolean(String(getDpoStatus(reg) || '').trim()) && !String(getSocietyStatus(reg) || '').trim()).length,
+    societyReviewed: completedRegistrations.filter((reg) => Boolean(String(getSocietyStatus(reg) || '').trim())).length,
   }), [completedRegistrations]);
 
   const displayValue = (value) => value === null || value === undefined || value === '' ? '-' : value;
@@ -123,6 +129,11 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
   const handleViewDetails = (registration) => {
     setSelectedRegistration(registration);
     setShowModal(true);
+  };
+
+  const handleViewRemark = (remark) => {
+    setRemarkContent(remark || '');
+    setShowRemarkModal(true);
   };
 
   const formatDate = (dateString) => {
@@ -320,10 +331,10 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
                          <td>{reg.application_step_4?.business_name || reg.application_step_2?.business || '-'}</td>
                          <td>{reg.application_step_4?.project_cost || reg.application_step_2?.application_project_cost || '-'}</td>
                          <td><span className="secretary-status-pill is-positive">Complete</span></td>
-                         <td><span className={`secretary-status-pill ${statusTone(reg.dpo_status)}`}>{displayValue(reg.dpo_status)}</span></td>
-                         <td className="secretary-remark-cell">{displayValue(reg.dpo_remark)}</td>
-                         <td><span className={`secretary-status-pill ${statusTone(reg.society_status)}`}>{displayValue(reg.society_status)}</span></td>
-                         <td className="secretary-remark-cell">{displayValue(reg.society_remark)}</td>
+<td><span className={`secretary-status-pill ${statusTone(getDpoStatus(reg))}`}>{displayValue(getDpoStatus(reg))}</span></td>
+<td className="secretary-remark-cell" title={getDpoRemark(reg) || ''} onClick={() => handleViewRemark(getDpoRemark(reg))}>{displayValue(getDpoRemark(reg))}</td>
+<td><span className={`secretary-status-pill ${statusTone(getSocietyStatus(reg))}`}>{displayValue(getSocietyStatus(reg))}</span></td>
+<td className="secretary-remark-cell" title={getSocietyRemark(reg) || ''} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{displayValue(getSocietyRemark(reg))}</td>
                          <td>
                            <Button 
                              variant="outline-primary" 
@@ -385,8 +396,19 @@ const EkalMahilaDetailsSecretary2026_27 = () => {
          <Modal.Footer>
            <Button variant="secondary" onClick={() => setShowModal(false)}>Close</Button>
          </Modal.Footer>
-       </Modal>
-     </div>
+        </Modal>
+        <Modal show={showRemarkModal} onHide={() => setShowRemarkModal(false)} size="lg" centered className="application-preview-print-modal" dialogClassName="application-preview-secretary secretary-details-dialog">
+          <Modal.Header closeButton>
+            <Modal.Title>पूर्ण टिप्पणी</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <div className="dpo-remark-modal-body">{remarkContent || '-'}</div>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowRemarkModal(false)}>Close</Button>
+          </Modal.Footer>
+        </Modal>
+      </div>
    );
  };
 
