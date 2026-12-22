@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
-  getAuthenticatedUser,
   getMyRegistration,
   saveStep1,
   isAdminRole,
@@ -66,14 +65,7 @@ export function AuthProvider({ children }) {
         await refreshSession();
         authenticatedUser = { role: expectedRole };
       } else {
-        try {
-          authenticatedUser = await getAuthenticatedUser();
-        } catch (error) {
-          if (error.status === 403 || isUnauthenticatedError(error)) return null;
-          throw error;
-        }
-        restoredRole = authenticatedUser.role;
-        await refreshSession();
+        return null;
       }
 
       restoredRole = authenticatedUser.role;

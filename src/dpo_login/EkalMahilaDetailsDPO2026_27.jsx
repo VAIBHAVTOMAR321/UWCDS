@@ -73,6 +73,18 @@ const [activeTab, setActiveTab] = useState('all');
     [selectedDistricts],
   );
 
+  const registrationStatus = (registration) =>
+    registration?.application_step_4?.status
+    || registration?.application_step_3?.status
+    || registration?.application_step_2?.status
+    || registration?.application_step_1?.status
+    || 'N/A';
+
+  const isFormComplete = (registration) => {
+    const status = String(registrationStatus(registration) || '').trim().toLowerCase();
+    return status === 'complete' || status === 'completed';
+  };
+
   const filteredRegistrations = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     let baseList = registrations;
@@ -276,18 +288,6 @@ const [activeTab, setActiveTab] = useState('all');
       return <a href={url} target="_blank" rel="noopener noreferrer">फोटो दस्तावेज़ देखें</a>;
     }
     return <span>आवेदक की फोटो</span>;
-  };
-
-  const registrationStatus = (registration) =>
-    registration?.application_step_4?.status
-    || registration?.application_step_3?.status
-    || registration?.application_step_2?.status
-    || registration?.application_step_1?.status
-    || 'N/A';
-
-  const isFormComplete = (registration) => {
-    const status = String(registrationStatus(registration) || '').trim().toLowerCase();
-    return status === 'complete' || status === 'completed';
   };
 
   const getWordCount = (value) => String(value || '').trim().split(/\s+/).filter(Boolean).length;
