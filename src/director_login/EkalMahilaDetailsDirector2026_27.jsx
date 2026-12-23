@@ -22,6 +22,7 @@ import "../styles/application-preview.css";
 import DirectoredHeader from "./DirectoredHeader.jsx";
 import DirectoredLeftnav from "./DirectoredLeftnav.jsx";
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
+import ReviewAttachmentButtons from "../components/ReviewAttachmentButtons.jsx";
 
 const isImageFile = (path) =>
   /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path || "");
@@ -538,7 +539,8 @@ const [activeTab, setActiveTab] = useState('completed');
                               onClick={() => handleViewDetails(reg)}
                             >
                               View Details
-                            </Button>{' '}
+                            </Button>
+                            <ReviewAttachmentButtons registration={reg} />{' '}
                             <Button variant="outline-success" size="sm" onClick={(e) => { e.stopPropagation(); handleDownloadAllDocuments(reg); }}>सभी दस्तावेज़ डाउनलोड करें</Button>
                           </td>
                         </tr>

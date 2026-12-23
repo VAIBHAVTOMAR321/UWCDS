@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Container, Table, Button, Modal } from "react-bootstrap";
 
 import "../Secretary_login/SecretaryLeftnav.css";
@@ -17,6 +17,7 @@ import './EkalMahilaDetailsDPO2026_27.css';
 import DPOLeftnav from "./DPOLeftnav.jsx";
 import DPOHeader from "./DPOHeader.jsx";
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
+import ReviewAttachmentButtons from "../components/ReviewAttachmentButtons.jsx";
 
 const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
@@ -50,6 +51,7 @@ const EkalMahilaDetailsDPO2026_27 = () => {
   const [showModal, setShowModal] = useState(false);
   const [dpoStatus, setDpoStatus] = useState('');
   const [dpoRemark, setDpoRemark] = useState('');
+  const dpoDocumentInputRef = useRef(null);
   const [savingDecision, setSavingDecision] = useState(false);
   const [decisionMessage, setDecisionMessage] = useState('');
   const [decisionError, setDecisionError] = useState('');
@@ -149,6 +151,7 @@ const [activeTab, setActiveTab] = useState('all');
   const toggleSidebar = () => setSidebarOpen((open) => !open);
 
   const handleViewDetails = (registration) => {
+    if (dpoDocumentInputRef.current) dpoDocumentInputRef.current.value = '';
     setSelectedRegistration(registration);
     setDpoStatus(getDpoStatus(registration));
     setDpoRemark(getDpoRemark(registration));
@@ -319,15 +322,21 @@ const [activeTab, setActiveTab] = useState('all');
       // Reuse requestWithSession so the DPO request uses the app's existing
       // authenticated session handling instead of a separate refresh flow.
       const endpoint = `mahila-registration/dpo-list/?session=${encodeURIComponent(selectedSession)}`;
+      const decisionPayload = {
+        registration_id: selectedRegistration.id,
+        dpo_status: dpoStatus,
+        dpo_remark: dpoRemark.trim(),
+      };
+      const attachment = dpoDocumentInputRef.current?.files?.[0];
+      let requestBody = decisionPayload;
+      if (attachment) {
+        requestBody = new FormData();
+        Object.entries(decisionPayload).forEach(([key, value]) => requestBody.append(key, value));
+        requestBody.append('district_doc', attachment);
+      }
       const responseData = await requestWithSession(endpoint, {
         method: 'PUT',
-        // requestWithSession expects a plain object and serializes it itself.
-        // Do not pass headers or JSON.stringify() here: authApi.js manages both.
-        body: {
-          registration_id: selectedRegistration.id,
-          dpo_status: dpoStatus,
-          dpo_remark: dpoRemark.trim(),
-        },
+        body: requestBody,
       });
       if (responseData?.success === false) {
         throw new Error(responseData.message || responseData.detail || 'निर्णय सहेजा नहीं जा सका।');
@@ -352,6 +361,7 @@ const [activeTab, setActiveTab] = useState('all');
       setSelectedRegistration(refreshedRegistration);
       setDpoStatus(getDpoStatus(refreshedRegistration));
       setDpoRemark(getDpoRemark(refreshedRegistration));
+      if (dpoDocumentInputRef.current) dpoDocumentInputRef.current.value = '';
       setDecisionMessage('DPO निर्णय सफलतापूर्वक सहेज दिया गया।');
     } catch (error) {
       setDecisionError(error.message || 'निर्णय सहेजने में समस्या हुई।');
@@ -471,7 +481,7 @@ const [activeTab, setActiveTab] = useState('all');
                              <td className="dpo-remark-cell" title={getDpoRemark(reg) || ''} onClick={() => handleViewRemark(getDpoRemark(reg))}>{getDpoRemark(reg) || '-'}</td>
 <td>{getSocietyStatus(reg) ? <span className={`badge dpo-status-pill ${getSocietyStatus(reg) === 'approved' ? 'bg-success' : getSocietyStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getSocietyStatus(reg))}</span> : <span className="dpo-muted-value">Pending</span>}</td>
 <td className="dpo-remark-cell" title={getSocietyRemark(reg) || ''} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{getSocietyRemark(reg) || '-'}</td>
-                             <td><Button variant="outline-primary" size="sm" className="dpo-view-button" onClick={() => handleViewDetails(reg)}>View Details</Button>{' '}<Button variant="outline-success" size="sm" onClick={(e) => { e.stopPropagation(); handleDownloadAllDocuments(reg); }}>सभी दस्तावेज़ डाउनलोड करें</Button></td>
+                             <td><Button variant="outline-primary" size="sm" className="dpo-view-button" onClick={() => handleViewDetails(reg)}>View Details</Button><ReviewAttachmentButtons registration={reg} />{' '}<Button variant="outline-success" size="sm" onClick={(e) => { e.stopPropagation(); handleDownloadAllDocuments(reg); }}>सभी दस्तावेज़ डाउनलोड करें</Button></td>
                            </tr>
                          ))}
                        </tbody>
@@ -532,6 +542,15 @@ const [activeTab, setActiveTab] = useState('all');
                       <option value="">निर्णय चुनें</option>
                       {decisionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
+                    <label className="form-label mt-3" htmlFor="dpo-decision-document">सहायक दस्तावेज़ संलग्न करें (वैकल्पिक)</label>
+                    <input
+                      ref={dpoDocumentInputRef}
+                      id="dpo-decision-document"
+                      className="form-control"
+                      type="file"
+                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                      onChange={() => { setDecisionError(''); setDecisionMessage(''); }}
+                    />
                     <div className="dpo-remark-label-row"><label htmlFor="dpo-decision-remark">निर्णय के संबंध में टिप्पणी दर्ज करें <span>*</span></label><small>{getWordCount(dpoRemark)} / 250 शब्द</small></div>
                     <textarea id="dpo-decision-remark" className="form-control dpo-decision-textarea" rows={5} value={dpoRemark} maxLength={4000} onChange={(e) => { setDpoRemark(e.target.value); setDecisionError(''); setDecisionMessage(''); }} placeholder="निर्णय के समर्थन में विस्तृत टिप्पणी लिखें (10 से 250 शब्द)..." />
                     <div className={`dpo-live-validation ${getWordCount(dpoRemark) >= 10 && getWordCount(dpoRemark) <= 250 ? 'is-valid' : 'is-invalid'}`}>

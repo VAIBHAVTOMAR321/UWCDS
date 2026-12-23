@@ -15,6 +15,7 @@ import './EkalMahilaDetailsIT2026_27.css';
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
 import ITcellLeftnav from "./ITcellLeftnav.jsx";
 import ITcellHeader from "./ITcellHeader.jsx";
+import ReviewAttachmentButtons from "../components/ReviewAttachmentButtons.jsx";
 import { getDocumentEntries } from '../utils/applicationDisplay.js';
 import JSZip from 'jszip';
 
@@ -443,7 +444,7 @@ const [activeTab, setActiveTab] = useState('all');
                           <td style={{ padding: '0.75rem' }}><span className={`badge dpo-status-pill ${getSocietyStatus(reg) === 'approved' ? 'bg-success' : getSocietyStatus(reg) === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}`}>{getDecisionLabel(getSocietyStatus(reg)) || 'Pending'}</span></td>
                           <td className="dpo-remark-cell" style={{ padding: '0.75rem', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }} title={getSocietyRemark(reg) || ''} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{getSocietyRemark(reg) || '-'}</td>
                           <td style={{ padding: '0.75rem' }}>
-                            <Button variant="outline-primary" size="sm" className="it-view-button" onClick={() => handleViewDetails(reg)} style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>View Details</Button>{' '}
+                            <Button variant="outline-primary" size="sm" className="it-view-button" onClick={() => handleViewDetails(reg)} style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>View Details</Button><ReviewAttachmentButtons registration={reg} />{' '}
                             <Button variant="outline-success" size="sm" onClick={(e) => { e.stopPropagation(); handleDownloadAllDocuments(reg); }} style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>सभी दस्तावेज़ डाउनलोड करें</Button>
                           </td>
                        </tr>

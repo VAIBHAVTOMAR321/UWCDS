@@ -14,6 +14,7 @@ import JSZip from 'jszip';
 import '../styles/application-preview.css';
 import SecretaryExcelExport from './SecretaryExcelExport.jsx';
 import './EkalMahilaDetailsSecretary2026_27.css';
+import ReviewAttachmentButtons from '../components/ReviewAttachmentButtons.jsx';
 
 const isImageFile = (path) => /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path);
 const isPdfFile = (path) => /\.pdf(?:[?#].*)?$/i.test(path);
@@ -427,7 +428,7 @@ const [activeTab, setActiveTab] = useState('completed');
 <td className="secretary-remark-cell" title={getDpoRemark(reg) || ''} onClick={() => handleViewRemark(getDpoRemark(reg))}>{displayValue(getDpoRemark(reg))}</td>
 <td><span className={`secretary-status-pill ${statusTone(getSocietyStatus(reg))}`}>{displayValue(getSocietyStatus(reg))}</span></td>
 <td className="secretary-remark-cell" title={getSocietyRemark(reg) || ''} onClick={() => handleViewRemark(getSocietyRemark(reg))}>{displayValue(getSocietyRemark(reg))}</td>
-<td><Button variant="outline-primary" size="sm" className="secretary-view-button" onClick={() => handleViewDetails(reg)}>View Details</Button>{' '}<Button variant="outline-success" size="sm" onClick={(e) => { e.stopPropagation(); handleDownloadAllDocuments(reg); }}>सभी दस्तावेज़ डाउनलोड करें</Button></td>
+<td><Button variant="outline-primary" size="sm" className="secretary-view-button" onClick={() => handleViewDetails(reg)}>View Details</Button><ReviewAttachmentButtons registration={reg} />{' '}<Button variant="outline-success" size="sm" onClick={(e) => { e.stopPropagation(); handleDownloadAllDocuments(reg); }}>सभी दस्तावेज़ डाउनलोड करें</Button></td>
                        </tr>
                      ))}
                    </tbody>

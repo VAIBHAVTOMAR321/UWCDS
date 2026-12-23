@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Container, Table, Button, Modal } from "react-bootstrap";
 
 import "../Secretary_login/SecretaryLeftnav.css";
@@ -22,6 +22,7 @@ import "../styles/application-preview.css";
 import SocietyHeader from "./SocietyHeader.jsx";
 import SocietyLeftNav from "./SocietyLeftNav.jsx";
 import SecretaryExcelExport from "../Secretary_login/SecretaryExcelExport.jsx";
+import ReviewAttachmentButtons from "../components/ReviewAttachmentButtons.jsx";
 
 const isImageFile = (path) =>
   /\.(jpe?g|png|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(path || "");
@@ -60,6 +61,7 @@ const [remarkContent, setRemarkContent] = useState('');
 const [selectedDistricts, setSelectedDistricts] = useState([]);
 const [societyStatus, setSocietyStatus] = useState("");
   const [societyRemark, setSocietyRemark] = useState("");
+  const societyDocumentInputRef = useRef(null);
   const [savingDecision, setSavingDecision] = useState(false);
   const [decisionMessage, setDecisionMessage] = useState("");
   const [decisionError, setDecisionError] = useState("");
@@ -189,6 +191,7 @@ const [activeTab, setActiveTab] = useState('all');
   const toggleSidebar = () => setSidebarOpen((open) => !open);
 
   const handleViewDetails = (registration) => {
+    if (societyDocumentInputRef.current) societyDocumentInputRef.current.value = '';
     setSelectedRegistration(registration);
     setSocietyStatus(getSocietyStatus(registration));
     setSocietyRemark(getSocietyRemark(registration));
@@ -277,13 +280,21 @@ const [activeTab, setActiveTab] = useState('all');
       setDecisionError("");
       setDecisionMessage("");
       const endpoint = `${SOCIETY_LIST_ENDPOINT}?session=${encodeURIComponent(selectedSession)}`;
+      const decisionPayload = {
+        registration_id: selectedRegistration.id,
+        society_status: societyStatus,
+        society_remark: societyRemark.trim(),
+      };
+      const attachment = societyDocumentInputRef.current?.files?.[0];
+      let requestBody = decisionPayload;
+      if (attachment) {
+        requestBody = new FormData();
+        Object.entries(decisionPayload).forEach(([key, value]) => requestBody.append(key, value));
+        requestBody.append("scociety_doc", attachment);
+      }
       const response = await requestWithSession(endpoint, {
         method: "PUT",
-        body: {
-          registration_id: selectedRegistration.id,
-          society_status: societyStatus,
-          society_remark: societyRemark.trim(),
-        },
+        body: requestBody,
       });
       if (response?.success === false) {
         throw new Error(response.message || response.detail || "निर्णय सहेजा नहीं जा सका।");
@@ -300,6 +311,7 @@ const [activeTab, setActiveTab] = useState('all');
       setSelectedRegistration(updated);
       setSocietyStatus(getSocietyStatus(updated));
       setSocietyRemark(getSocietyRemark(updated));
+      if (societyDocumentInputRef.current) societyDocumentInputRef.current.value = '';
       setDecisionMessage("Society का निर्णय सफलतापूर्वक सहेज दिया गया।");
     } catch (error) {
       setDecisionError(error.message || "निर्णय सहेजने में समस्या हुई।");
@@ -588,7 +600,8 @@ const [activeTab, setActiveTab] = useState('all');
                               onClick={() => handleViewDetails(reg)}
                             >
                               View Details
-                            </Button>{' '}
+                            </Button>
+                            <ReviewAttachmentButtons registration={reg} />{' '}
                             <Button variant="outline-success" size="sm" onClick={(e) => { e.stopPropagation(); handleDownloadAllDocuments(reg); }}>सभी दस्तावेज़ डाउनलोड करें</Button>
                           </td>
                         </tr>
@@ -665,6 +678,15 @@ const [activeTab, setActiveTab] = useState('all');
                     <option value="">निर्णय चुनें</option>
                     {decisionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
+                  <label className="form-label mt-3" htmlFor="society-decision-document">सहायक दस्तावेज़ संलग्न करें (वैकल्पिक)</label>
+                  <input
+                    ref={societyDocumentInputRef}
+                    id="society-decision-document"
+                    className="form-control"
+                    type="file"
+                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                    onChange={() => { setDecisionError(""); setDecisionMessage(""); }}
+                  />
                   <div className="society-remark-label-row"><label htmlFor="society-decision-remark">निर्णय के संबंध में टिप्पणी दर्ज करें <span>*</span></label><small>{getWordCount(societyRemark)} / 250 शब्द</small></div>
                   <textarea id="society-decision-remark" className="form-control society-decision-textarea" rows={5} value={societyRemark} maxLength={4000} onChange={(event) => { setSocietyRemark(event.target.value); setDecisionError(""); setDecisionMessage(""); }} placeholder="निर्णय के समर्थन में विस्तृत टिप्पणी लिखें (10 से 250 शब्द)..." />
                   <div className={`society-live-validation ${getWordCount(societyRemark) >= 10 && getWordCount(societyRemark) <= 250 ? "is-valid" : "is-invalid"}`}>
