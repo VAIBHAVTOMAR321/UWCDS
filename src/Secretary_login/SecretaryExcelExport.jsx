@@ -6,7 +6,6 @@ import './SecretaryExcelExport.css';
 const COLUMN_COUNT = 23;
 const REPORT_FONT = 'Mangal';
 const LATIN_FONT = 'Arial';
-const ROTATED_HEADER_COLUMNS = new Set([6, 9, 10, 14, 15, 16, 17, 18, 19, 20, 21, 23]);
 const WORKBOOK_TITLE = 'जनपद स्तरीय समिति द्वारा संस्तुत मुख्यमंत्री एकल महिला स्वरोजगार योजना, देहरादून के लाभार्थियों की सूची का विवरण';
 const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -63,8 +62,9 @@ const totalColumnWidth = columnWidths.reduce((total, width) => total + width, 0)
 const isMergedHeaderColumn = (column) => GROUP_HEADERS.some(
   (group) => group.from === column && group.to === column,
 );
-const shouldRotateHeaderCell = (rowNumber, column) => ROTATED_HEADER_COLUMNS.has(column)
-  && (rowNumber === 2 ? isMergedHeaderColumn(column) : !isMergedHeaderColumn(column));
+const shouldRotateHeaderCell = (rowNumber, column) => rowNumber === 2
+  ? isMergedHeaderColumn(column)
+  : !isMergedHeaderColumn(column);
 
 const asText = (value) => value === null || value === undefined ? '' : String(value).trim();
 const toExcelText = (value) => value;
@@ -220,7 +220,7 @@ function createWorkbook(rows) {
         vertical: 'middle',
         horizontal: 'center',
         wrapText: true,
-        textRotation: rotateText ? 255 : 0,
+        textRotation: rotateText ? 90 : 0,
         shrinkToFit: false,
       };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowNumber === 2 ? 'FFDCE6F2' : 'FFEAF0F7' } };
@@ -386,7 +386,7 @@ export default function SecretaryExcelExport({ registrations = [] }) {
                       key={`${title}-${from}`}
                       colSpan={to - from + 1}
                       rowSpan={from === to ? 2 : 1}
-                      className={from === to && ROTATED_HEADER_COLUMNS.has(from) ? 'committee-export-rotated-header' : ''}
+                      className={from === to ? 'committee-export-rotated-header' : ''}
                     >
                       <span>{title}</span>
                     </th>
@@ -400,7 +400,7 @@ export default function SecretaryExcelExport({ registrations = [] }) {
                       : (
                         <th
                           key={`${column}-${title}`}
-                          className={ROTATED_HEADER_COLUMNS.has(column) ? 'committee-export-rotated-header' : ''}
+                          className={!isMergedHeaderColumn(column) ? 'committee-export-rotated-header' : ''}
                         >
                           <span>{title}</span>
                         </th>
