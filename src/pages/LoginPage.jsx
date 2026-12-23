@@ -20,6 +20,7 @@ export default function LoginPage() {
   const [isError, setIsError] = useState(() => Boolean(location.state?.sessionExpiredMessage));
 
   const [forgotStep, setForgotStep] = useState(null); // null | 'mobile' | 'otp' | 'password'
+  const [mobile, setMobile] = useState('');
   const [forgotMobile, setForgotMobile] = useState('');
   const [forgotPassword, setForgotPassword] = useState('');
   const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
@@ -35,10 +36,10 @@ export default function LoginPage() {
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const formData = new FormData(form);
-    const username = formData.get('username').trim();
+    const mobileNumber = formData.get('mobile').trim();
 
     try {
-      await loginUser(username, formData.get('password'));
+      await loginUser(mobileNumber, formData.get('password'));
       navigate('/userdashboard');
     } catch (error) {
       setIsError(true);
@@ -154,7 +155,7 @@ export default function LoginPage() {
           <div className="login-logo"><img src={Logo} alt="" /></div>
           <p className="login-kicker" lang="en">Applicant portal</p>
           <h1>आवेदक लॉगिन</h1>
-          <p className="login-subtitle">अपने यूज़रनेम और पासवर्ड से लॉगिन करें।</p>
+          <p className="login-subtitle">अपने पंजीकृत मोबाइल नंबर और पासवर्ड से लॉगिन करें।</p>
         </div>
 
         {forgotStep === null && (
@@ -162,9 +163,29 @@ export default function LoginPage() {
             <form className="login-form" id="password-login-form" onSubmit={handleSubmit}>
               <div className="form-notice">
                 <span aria-hidden="true"><i className="fa-solid fa-circle-info"></i></span>
-                <p>अपने पंजीकरण के बाद प्राप्त यूज़रनेम और पासवर्ड से लॉगिन करें।</p>
+                <p>अपने पंजीकृत मोबाइल नंबर और पासवर्ड से लॉगिन करें।</p>
               </div>
-              <div className="fields-grid"> <label className="field"> <span>यूज़रनेम / उपयोगकर्ता आईडी <b>*</b></span> <input name="username" type="text" autoComplete="username" required placeholder="उदाहरण: USER_001" /> </label> <label className="field"> <span>पासवर्ड <b>*</b></span> <input name="password" type="password" autoComplete="current-password" required placeholder="अपना पासवर्ड दर्ज करें" /> </label> </div>
+              <div className="fields-grid">
+                <label className="field">
+                  <span>मोबाइल नंबर <b>*</b></span>
+                  <input
+                    name="mobile"
+                    type="tel"
+                    autoComplete="tel"
+                    inputMode="numeric"
+                    pattern="[6-9][0-9]{9}"
+                    maxLength={10}
+                    required
+                    placeholder="10 अंकों का मोबाइल नंबर दर्ज करें"
+                    value={mobile}
+                    onChange={(event) => setMobile(event.target.value.replace(/\D/g, '').slice(0, 10))}
+                  />
+                </label>
+                <label className="field">
+                  <span>पासवर्ड <b>*</b></span>
+                  <input name="password" type="password" autoComplete="current-password" required placeholder="अपना पासवर्ड दर्ज करें" />
+                </label>
+              </div>
               <div className="login-actions"> <button className="btn btn-primary" type="submit" disabled={loading}><i className="fa-solid fa-right-to-bracket" aria-hidden="true"></i> {loading ? 'लॉगिन हो रहा है…' : 'लॉगिन'}</button> </div>
               <div className={`submission-message${isError ? ' error' : ''}`} role="status" aria-live="polite" hidden={!status}>{status}</div>
             </form>
@@ -269,9 +290,9 @@ export default function LoginPage() {
       <aside className="login-sidebar" aria-label="लॉगिन सहायता">
         <div className="sidebar-card">
           <h3><i className="fa-solid fa-circle-info" aria-hidden="true"></i> लॉगिन सहायता</h3>
-          <p>अपने खाते में प्रवेश के लिए प्राप्त यूज़रनेम और पासवर्ड भरें।</p>
+          <p>अपने खाते में प्रवेश के लिए पंजीकृत मोबाइल नंबर और पासवर्ड भरें।</p>
           <ul>
-            <li>यूज़रनेम वही दर्ज करें जो पंजीकरण के बाद मिला है।</li>
+            <li>पंजीकरण के समय दिया गया 10 अंकों का मोबाइल नंबर दर्ज करें।</li>
             <li>यदि लॉगिन में समस्या हो तो विभागीय सहायता लें।</li>
           </ul>
         </div>
