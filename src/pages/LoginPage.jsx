@@ -4,8 +4,7 @@ import SiteFooter from '../components/SiteFooter.jsx';
 import ContactAccessibilityBar from '../components/ContactAccessibilityBar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLocation, useNavigate } from 'react-router-dom';
-import SendOtp from '../components/SendOtp.jsx';
-import VerifyOtp from '../components/VerifyOtp.jsx';
+import PasswordResetOtpModal from '../components/PasswordResetOtpModal.jsx';
 import Logo  from "../assets/images/p4.jpeg"
 import { API_BASE_URL } from '../services/apiConfig.js';
 
@@ -19,7 +18,7 @@ export default function LoginPage() {
   const [status, setStatus] = useState(() => location.state?.sessionExpiredMessage || '');
   const [isError, setIsError] = useState(() => Boolean(location.state?.sessionExpiredMessage));
 
-  const [forgotStep, setForgotStep] = useState(null); // null | 'mobile' | 'otp' | 'password'
+  const [forgotStep, setForgotStep] = useState(null); // null | 'password'
   const [mobile, setMobile] = useState('');
   const [forgotMobile, setForgotMobile] = useState('');
   const [forgotPassword, setForgotPassword] = useState('');
@@ -70,17 +69,12 @@ export default function LoginPage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleForgotOtpSent = () => {
-    setForgotStep('otp');
-    setOtpModalOpen(true);
-  };
-
   const handleForgotOtpClose = () => {
     setOtpModalOpen(false);
-    setForgotStep('mobile');
   };
 
-  const handleForgotOtpVerified = () => {
+  const handleForgotOtpVerified = (verifiedMobile) => {
+    setForgotMobile(verifiedMobile);
     setOtpModalOpen(false);
     setForgotStep('password');
   };
@@ -189,51 +183,14 @@ export default function LoginPage() {
               <div className="login-actions"> <button className="btn btn-primary" type="submit" disabled={loading}><i className="fa-solid fa-right-to-bracket" aria-hidden="true"></i> {loading ? 'लॉगिन हो रहा है…' : 'लॉगिन'}</button> </div>
               <div className={`submission-message${isError ? ' error' : ''}`} role="status" aria-live="polite" hidden={!status}>{status}</div>
             </form>
-            <div className="login-links"> <a className="text-link" href="/cmekalmahilayojana/registration">रजिस्टर</a> <span aria-hidden="true">|</span> <button type="button" className="text-link btn-like" onClick={() => setForgotStep('mobile')}>Forgot Password</button> <span aria-hidden="true">|</span> <a className="text-link" href="/cmekalmahilayojana/">मुखपृष्ठ पर वापस जाएं</a> </div>
-          </>
-        )}
-
-        {forgotStep === 'mobile' && (
-          <>
-            <div className="login-forgot-header">
-              <div className="login-logo"><img src={imageUrl('p4.jpeg')} alt="" /></div>
-              <p className="login-kicker" lang="en">Applicant portal</p>
-              <h1>Forgot Password</h1>
-              <p className="login-subtitle">Enter your registered mobile number to reset your password.</p>
-            </div>
-            <form className="login-form" noValidate>
-              <div className="fields-grid">
-                <label className="field">
-                  <span>Mobile Number <b>*</b></span>
-                  <input
-                    name="mobile"
-                    type="tel"
-                    autoComplete="tel"
-                    required
-                    placeholder="Enter 10-digit mobile number"
-                    value={forgotMobile}
-                    onChange={(e) => setForgotMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    inputMode="numeric"
-                  />
-                </label>
-              </div>
-              <div className="login-forgot-actions">
-                <SendOtp
-                  phone={forgotMobile}
-                  onOtpSent={handleForgotOtpSent}
-                  disabled={!/^[6-9]\d{9}$/.test(forgotMobile)}
-                />
-              </div>
-              <button type="button" className="login-back-link" onClick={() => setForgotStep(null)}>Back to login</button>
-              <div className={`submission-message${isError ? ' error' : ''}`} role="status" aria-live="polite" hidden={!status}>{status}</div>
-            </form>
+            <div className="login-links"> <a className="text-link" href="/cmekalmahilayojana/registration">रजिस्टर</a> <span aria-hidden="true">|</span> <button type="button" className="text-link btn-like" onClick={() => { setStatus(''); setIsError(false); setOtpModalOpen(true); }}>Forgot Password</button> <span aria-hidden="true">|</span> <a className="text-link" href="/cmekalmahilayojana/">मुखपृष्ठ पर वापस जाएं</a> </div>
           </>
         )}
 
         {forgotStep === 'password' && (
           <>
             <div className="login-forgot-header">
-              <div className="login-logo"><img src={imageUrl('p4.jpeg')} alt="" /></div>
+              <div className="login-logo"><img src={Logo} alt="" /></div>
               <p className="login-kicker" lang="en">Applicant portal</p>
               <h1>Reset Password</h1>
               <p className="login-subtitle">Set a new password for your account.</p>
@@ -268,20 +225,20 @@ export default function LoginPage() {
                 </label>
               </div>
               <div className="login-forgot-actions">
-                <button className="btn btn-primary" type="submit" disabled={forgotLoading}>
+                <button className="login-reset-submit" type="submit" disabled={forgotLoading}>
                   {forgotLoading ? 'Resetting...' : 'Reset Password'}
                 </button>
               </div>
-              <button type="button" className="login-back-link" onClick={() => setForgotStep('mobile')}>Back</button>
+              <button type="button" className="login-back-link" onClick={() => { setForgotStep(null); setOtpModalOpen(true); }}>Back</button>
               <div className={`submission-message${isError ? ' error' : ''}`} role="status" aria-live="polite" hidden={!status}>{status}</div>
             </form>
           </>
         )}
 
-        {forgotStep === 'otp' && (
-          <VerifyOtp
-            phone={forgotMobile}
+        {otpModalOpen && (
+          <PasswordResetOtpModal
             isOpen={otpModalOpen}
+            initialPhone={forgotMobile}
             onClose={handleForgotOtpClose}
             onVerified={handleForgotOtpVerified}
           />
